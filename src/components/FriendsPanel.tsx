@@ -5,6 +5,7 @@ import ProfileCard, { ProfileAvatar } from "@/components/ProfileCard";
 import LocationShareSheet from "@/components/LocationShareSheet";
 import { setProfile } from "@/lib/profile";
 import { clearLocation } from "@/lib/location";
+import { reportBug } from "@/lib/bugReport";
 import {
   acceptRequest, grantLocationShare, listFriendships, removeFriendship, revokeLocationShare,
   cleanQuery, searchProfiles, sendRequest, setSharingEnabled, type FriendEdge, type Profile,
@@ -227,6 +228,19 @@ export default function FriendsPanel({ profile }: { profile: Profile }) {
                   })}
                   className={BTN_NEUTRAL}>
                   Remove
+                </button>
+                <button disabled={busyId === e.id}
+                  aria-label={`Block or report ${e.other.username}`}
+                  onClick={() => {
+                    if (!window.confirm(`Block and report @${e.other.username}? They are removed from your friends and can't see your location. We'll review the report.`)) return;
+                    void act(e.id, async () => {
+                      await removeFriendship(e.id);
+                      await revokeLocationShare(userId, e.other.id);
+                      await reportBug("report-user", `User reported/blocked: @${e.other.username}`, { reported_id: e.other.id, reporter_id: userId });
+                    });
+                  }}
+                  className={BTN_NEUTRAL}>
+                  Block
                 </button>
               </Row>
             ))}

@@ -57,6 +57,7 @@ export default function Profile() {
           >
             Delete account
           </button>
+          <p className="max-w-xs text-center text-[10px] leading-relaxed text-zinc-600">B-line is independent and not affiliated with, endorsed by, or sponsored by Atlanta BeltLine, Inc. BeltLine is a trademark of Atlanta BeltLine, Inc.</p>
         </header>
 
         {/* Until you add these, the account exists only in this device's
