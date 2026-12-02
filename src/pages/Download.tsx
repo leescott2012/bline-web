@@ -101,6 +101,8 @@ const CSS = `
 .dl-tile>p:has(+.dl-clip){margin-bottom:28px}
 .dl-clip.up .dl-device{position:absolute;top:6px;width:min(76%,290px)}
 .s2 .dl-clip.up .dl-device{width:min(84%,290px)}
+/* whole phone: both the weather (top) and busy hours (bottom) must show */
+.dl-full{width:100%;margin-top:28px}.dl-full .dl-device{width:min(76%,270px)}
 .dl-row{display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:center;width:100%;text-align:left}
 .dl-row.flip .dl-device{order:2}
 .dl-row .dl-device{width:min(100%,270px)}
@@ -257,7 +259,7 @@ export default function Download() {
             <Reveal className="s3"><div className="dl-tile">
               <h3>Know before you go</h3>
               <p>Check the weather and the usual busy hours. Live crowd levels appear when enough people are sharing.</p>
-              <div className="dl-clip up"><Phone shot={SHOTS.conditions} /></div>
+              <div className="dl-full"><Phone shot={SHOTS.conditions} /></div>
             </div></Reveal>
             <Reveal className="s3" delay={0.06}><div className="dl-tile green" style={{ justifyContent: "center", minHeight: 460 }}>
               <h3 style={{ fontSize: "clamp(36px,4.6vw,58px)" }}>Your spot is your business.</h3>
