@@ -1,4 +1,5 @@
 import { Route, Switch, useLocation } from "wouter";
+import { Capacitor } from "@capacitor/core";
 import FeedbackButton from "@/components/FeedbackButton";
 import FloatingNav from "@/components/FloatingNav";
 import Onboarding from "@/components/Onboarding";
@@ -28,6 +29,15 @@ import Playground3D from "@/pages/Playground3D";
 import { lazy, Suspense } from "react";
 // PlayCanvas is ~1 MB -- only load it when someone opens a walkthrough.
 const Walkthrough = lazy(() => import("@/pages/Walkthrough"));
+const Download = lazy(() => import("@/pages/Download"));
+
+// On the web, "/" is the marketing page and the app lives at the unlisted /app.
+// Decided once per page load, so every in-app link to "/" keeps working. Never in
+// the iPhone/Android app, and never for a sign-in callback landing on "/".
+const APP_SESSION =
+  Capacitor.isNativePlatform() ||
+  !["/", "/privacy", "/terms"].includes(window.location.pathname) ||
+  /access_token|token_hash|error|type=|code=/.test(window.location.hash + window.location.search);
 
 // Nobody reaches the app without an identity, so the crowd heatmap sees every
 // user rather than the fraction who happened to open the Friends tab.
@@ -52,6 +62,8 @@ function Gate({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
+  const [path] = useLocation();
+  if (!APP_SESSION && path === "/") return <Suspense fallback={null}><Download /></Suspense>;
   return (
     // On desktop, center an iPhone-sized shell; on mobile it's full-bleed.
     <div className="grid h-full place-items-center bg-zinc-950">
@@ -59,6 +71,7 @@ export default function App() {
         <Gate>
           <Switch>
             <Route path="/" component={Home} />
+            <Route path="/app" component={Home} />
             <Route path="/spot/:id" component={Detail} />
             <Route path="/reserve/:id" component={Reserve} />
             <Route path="/map" component={MapView} />

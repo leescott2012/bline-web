@@ -41,7 +41,8 @@ const SCROLL_DELTA = 6;
 const COLLAPSE_AFTER = 24;
 
 export default function FloatingNav() {
-  const [loc] = useLocation();
+  const [path] = useLocation();
+  const loc = path === "/app" ? "/" : path; // the web app's front door
   const [collapsed, setCollapsed] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const reducedPref = useReducedMotion();
