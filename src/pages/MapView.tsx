@@ -13,6 +13,7 @@ import { hasVerifiedRating } from "@/lib/data";
 import { places, trailSegments } from "@/lib/places";
 import { restrooms } from "@/lib/restrooms";
 import { useCrowd } from "@/lib/crowd";
+import { useLiveLocation } from "@/lib/useLiveLocation";
 import { useMapInterests, getActiveInterests, interestOf, INTERESTS } from "@/lib/mapInterests";
 
 // Map tab. The map is the content: no spot deck, no panel pinned over it --
@@ -134,6 +135,22 @@ export default function MapView() {
       duration: 700,
     });
   };
+
+  // "You are here" dot. Position stays on the device. addTo() also moves the
+  // marker over when the map is rebuilt.
+  const { position } = useLiveLocation(true);
+  const you = useRef<maplibregl.Marker | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !position) return;
+    if (!you.current) {
+      const el = document.createElement("div");
+      el.className = "bline-you-dot";
+      el.setAttribute("aria-label", "Your location");
+      you.current = new maplibregl.Marker({ element: el });
+    }
+    you.current.setLngLat([position.lng, position.lat]).addTo(map);
+  }, [position, mapReady, mapGeneration]);
 
   // Render the real spots, filtered by the active interests. Until now the map
   // drew ~8 hardcoded `geoPins` from data.ts and `activeInterests` was computed
