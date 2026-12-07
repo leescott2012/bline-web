@@ -9,13 +9,12 @@ import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&ur
 
 initSentry();
 
-// A tab left open across a deploy asks for chunk files that no longer exist.
-// Reload once to pick up the new build; the timestamp stops a reload loop.
-window.addEventListener("vite:preloadError", (e) => {
-  const key = "bline:chunk-reload";
-  if (Date.now() - Number(sessionStorage.getItem(key)) < 60_000) return;
-  sessionStorage.setItem(key, String(Date.now()));
-  e.preventDefault();
+// A tab left open across a deploy asks for page files that no longer exist.
+// Reload once to pick up the new ones.
+window.addEventListener("vite:preloadError", (event) => {
+  if (sessionStorage.getItem("bline-reloaded")) return;
+  sessionStorage.setItem("bline-reloaded", "1");
+  event.preventDefault();
   window.location.reload();
 });
 

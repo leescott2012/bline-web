@@ -4,6 +4,7 @@ export interface WeatherNow {
   tempF: number;
   label: string;
   code: number;
+  apple?: boolean; // Apple Weather requires visible attribution
 }
 
 // WMO weather codes (Open-Meteo's current_weather.weathercode)
@@ -28,6 +29,12 @@ let inflight: Promise<WeatherNow | null> | null = null;
 
 async function fetchWeather(): Promise<WeatherNow | null> {
   try {
+    const apple = await fetch("https://bline-web.vercel.app/api/weather");
+    if (apple.ok) return { ...(await apple.json()), apple: true };
+  } catch {
+    /* fall through to the backup source */
+  }
+  try {
     const res = await fetch(
       `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current_weather=true&temperature_unit=fahrenheit`,
     );
@@ -41,8 +48,7 @@ async function fetchWeather(): Promise<WeatherNow | null> {
   }
 }
 
-// Real current conditions from Open-Meteo (free, no API key, CORS-enabled for
-// client-side use). Cached at module scope so re-mounting the panel doesn't
+// Real current conditions: Apple Weather via /api/weather, else Open-Meteo. Cached at module scope so re-mounting the panel doesn't
 // refetch every time. `undefined` = still loading, `null` = failed.
 export function useWeatherNow(): WeatherNow | null | undefined {
   const [weather, setWeather] = useState<WeatherNow | null | undefined>(cache ?? undefined);
