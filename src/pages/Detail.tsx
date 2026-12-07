@@ -68,7 +68,7 @@ export default function Detail() {
           {hasRating && (
             <>
               <Star size={16} fill="currentColor" className="text-zinc-300" />
-              <span className="text-zinc-200">{spot.rating}</span> · {spot.ratings} ratings ·
+              <span className="text-zinc-200">{spot.rating}</span> · {spot.ratings} ratings ·{" "}
             </>
           )}
           {spot.category}
