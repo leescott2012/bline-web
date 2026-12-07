@@ -340,7 +340,20 @@ final class AppleMapViewController: UIViewController, MKMapViewDelegate, UIGestu
     private func lookAround(at coordinate: CLLocationCoordinate2D) {
         lookup?.cancel()
         lookup = Task { @MainActor in
-            let scene = try? await MKLookAroundSceneRequest(coordinate: coordinate).scene
+            // Spot pins sit inside buildings, where Apple has no imagery, so
+            // walk outward to the nearest street that has some (40 m, then 90 m).
+            var scene = try? await MKLookAroundSceneRequest(coordinate: coordinate).scene
+            outer: for meters in [40.0, 90.0] where scene == nil {
+                for step in 0..<8 {
+                    if Task.isCancelled { return }
+                    let angle = Double(step) * .pi / 4
+                    let probe = CLLocationCoordinate2D(
+                        latitude: coordinate.latitude + meters * cos(angle) / 111_000,
+                        longitude: coordinate.longitude + meters * sin(angle) / (111_000 * cos(coordinate.latitude * .pi / 180)))
+                    scene = try? await MKLookAroundSceneRequest(coordinate: probe).scene
+                    if scene != nil { break outer }
+                }
+            }
             guard !Task.isCancelled, let look = preview as? MKLookAroundViewController else { return }
             look.scene = scene
             look.view.isHidden = scene == nil
