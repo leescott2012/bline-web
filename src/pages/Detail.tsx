@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronLeft, Share, Heart, Star, ChevronRight, ExternalLink, Store, Footprints } from "lucide-react";
 import { Link, useLocation, useParams } from "wouter";
 import Screen from "@/components/Screen";
@@ -10,6 +10,7 @@ import TellUsSheet from "@/components/TellUsSheet";
 import { useFavorites, toggleFav } from "@/lib/favorites";
 import { openExternalLink, goBack, WEB_URL } from "@/lib/external";
 import { walkthroughForSpot } from "@/lib/walkthroughs";
+import { logActivity } from "@/lib/market";
 
 async function shareSpot(name: string) {
   const data = { title: name, text: `Check out ${name} on B-line`, url: WEB_URL + location.pathname };
@@ -25,6 +26,7 @@ export default function Detail() {
   const spots = useSpots();
   const spot = spots.find((s) => s.id === id) ?? spots[0];
   const saved = useFavorites().includes(spot.id);
+  useEffect(() => logActivity(spot.id, "view"), [spot.id]);
   const hasRating = hasVerifiedRating(spot);
   const mapSearchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${spot.name}, ${spot.address}, Atlanta, GA`)}`;
   const bookingProvider = getBookingProvider(spot);

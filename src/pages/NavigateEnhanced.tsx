@@ -9,6 +9,7 @@ import { useSpots } from "@/lib/spots";
 import { fetchRoute, AppleMap, IS_IOS, cumulative, bearing, type RouteResult, type RouteStep } from "@/lib/routing";
 import { useLiveLocation } from "@/lib/useLiveLocation";
 import { goBack } from "@/lib/external";
+import { logActivity } from "@/lib/market";
 
 const DEFAULT_DEST_ID = "krog-street";
 const TOTAL_MI = 1.4,
@@ -156,8 +157,10 @@ export default function NavigateEnhanced() {
       async (pos) => {
         const origin: [number, number] = [pos.coords.longitude, pos.coords.latitude];
         const r = await fetchRoute(origin, [destSpot.lng, destSpot.lat]);
-        if (r) applyRoute(r);
-        else setRoute(null);
+        if (r) {
+          applyRoute(r);
+          logActivity(destSpot.id, "directions");
+        } else setRoute(null);
       },
       // No position: say so. Routing from a fixed trail point would show a
       // real-looking route that doesn't start where the walker is.

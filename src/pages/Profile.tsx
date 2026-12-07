@@ -10,7 +10,6 @@ import { ProfileAvatar } from "@/components/ProfileCard";
 import TellUsSheet from "@/components/TellUsSheet";
 
 const links = [
-  { icon: Heart, label: "My Favorites", href: "/saved" },
   { icon: SlidersHorizontal, label: "Search Preferences", href: "/filters" },
   { icon: ShieldCheck, label: "Privacy Policy", href: "/privacy" },
   { icon: FileText, label: "Terms of Service", href: "/terms" },
@@ -59,6 +58,13 @@ export default function Profile() {
           </button>
           <p className="max-w-xs text-center text-[10px] leading-relaxed text-zinc-600">B-line is independent and not affiliated with, endorsed by, or sponsored by Atlanta BeltLine, Inc. BeltLine is a trademark of Atlanta BeltLine, Inc.</p>
         </header>
+
+        <Link href="/saved" className="mx-4 mt-6 flex items-center gap-3 rounded-2xl border border-line px-4 py-3.5">
+          <Heart size={18} className="text-hot" />
+          <span className="flex-1 text-[15px] font-semibold">Saved places</span>
+          <span className="text-sm text-zinc-400">{favs.length}</span>
+          <ChevronRight size={16} className="text-zinc-500" />
+        </Link>
 
         {/* Until you add these, the account exists only in this device's
             storage: sign out or switch phones and it's gone, username and all.
@@ -147,10 +153,6 @@ export default function Profile() {
         </div>
 
         <div className="mx-4 mt-6 flex overflow-hidden rounded-2xl border border-line">
-          <div className="flex-1 border-r border-line py-4 text-center">
-            <p className="text-2xl font-bold text-hot">{favs.length}</p>
-            <p className="text-xs text-zinc-400">Saved spots</p>
-          </div>
           <div className="flex-1 py-4 text-center">
             <p className="text-2xl font-bold text-hot">{spots.length}</p>
             <p className="text-xs text-zinc-400">Spots nearby</p>

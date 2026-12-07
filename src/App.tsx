@@ -20,6 +20,7 @@ import Navigate3D from "@/pages/Navigate3D";
 import MapStyles from "@/pages/MapStyles";
 import Friends from "@/pages/Friends";
 import Filters from "@/pages/Filters";
+import Market from "@/pages/Market";
 import Saved from "@/pages/Saved";
 import Profile from "@/pages/Profile";
 import BugBin from "@/pages/BugBin";
@@ -82,6 +83,7 @@ export default function App() {
             <Route path="/map-styles" component={MapStyles} />
             <Route path="/friends" component={Friends} />
             <Route path="/filters" component={Filters} />
+            <Route path="/market" component={Market} />
             <Route path="/saved" component={Saved} />
             <Route path="/profile" component={Profile} />
             <Route path="/bug-bin" component={BugBin} />

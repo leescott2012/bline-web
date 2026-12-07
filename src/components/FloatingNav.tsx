@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Footprints, Heart, Map, User, Users } from "lucide-react";
+import { Footprints, Map, TrendingUp, User, Users } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { motion, useReducedMotion } from "framer-motion";
 
@@ -18,7 +18,7 @@ import { motion, useReducedMotion } from "framer-motion";
 
 const TABS = [
   { icon: Footprints, label: "Explore", href: "/" },
-  { icon: Heart, label: "Saved", href: "/saved" },
+  { icon: TrendingUp, label: "Trail Market", href: "/market" },
   { icon: Map, label: "Map", href: "/map" },
   { icon: Users, label: "Friends", href: "/friends" },
   { icon: User, label: "You", href: "/profile" },
@@ -28,7 +28,7 @@ const TABS = [
 // route. Only the tab roots get it -- Detail, Reserve, Filters, MapStyles and
 // especially turn-by-turn Navigate are full-screen views with their own back
 // affordance.
-const NAV_ROUTES = new Set(["/", "/saved", "/map", "/friends", "/profile"]);
+const NAV_ROUTES = new Set(["/", "/market", "/saved", "/map", "/friends", "/profile"]);
 
 // Reused from MapStyles.tsx's card carousel so motion feels consistent app-wide.
 const COLLAPSE = { type: "spring", stiffness: 320, damping: 30 } as const;
