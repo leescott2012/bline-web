@@ -212,6 +212,15 @@ body {
 
 /* Real spot pins on the Map tab, coloured by interest (see mapInterests.ts).
    Distinct from .bline-pin, which is the dark rating pill used elsewhere. */
+.bline-you-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #2f6bff;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 8px rgba(47, 107, 255, 0.25);
+}
+
 .bline-spot-pin {
   display: grid;
   place-items: center;
