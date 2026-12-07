@@ -1,5 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import "./lib/nativeGeolocation";
 import App from "./App";
 import "./index.css";
 import { initSentry } from "./lib/sentry";
@@ -7,6 +8,16 @@ import { setWorkerUrl } from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 initSentry();
+
+// A tab left open across a deploy asks for chunk files that no longer exist.
+// Reload once to pick up the new build; the timestamp stops a reload loop.
+window.addEventListener("vite:preloadError", (e) => {
+  const key = "bline:chunk-reload";
+  if (Date.now() - Number(sessionStorage.getItem(key)) < 60_000) return;
+  sessionStorage.setItem(key, String(Date.now()));
+  e.preventDefault();
+  window.location.reload();
+});
 
 // MapLibre 6 finds its worker next to its own module via import.meta.url. Once
 // Vite bundles it that file isn't there, and inside the native app the

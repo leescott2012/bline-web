@@ -156,9 +156,9 @@ export default function Home() {
           </Link>
         </div>
         <div className="flex border-t border-white/10 bg-[#17171d]/70">
-          <button className="flex-1 py-2 text-center text-[14px] font-medium text-zinc-100">
-            Within a 10-min walk ▾
-          </button>
+          <Link href="/filters" className="flex-1 py-2 text-center text-[14px] font-medium text-zinc-100">
+            Within a {filters.maxWalkMinutes}-min walk ▾
+          </Link>
           <div className="relative flex-1">
             <button
               onClick={() => setSortOpen((v) => !v)}

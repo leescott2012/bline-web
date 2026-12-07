@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { MessageSquare, Search, X } from "lucide-react";
-import { SAMPLE_CONTACTS, inviteByText } from "@/lib/contacts";
+import { WEB_URL } from "@/lib/external";
 import ProfileCard, { ProfileAvatar } from "@/components/ProfileCard";
 import LocationShareSheet from "@/components/LocationShareSheet";
 import { setProfile } from "@/lib/profile";
@@ -10,6 +10,13 @@ import {
   acceptRequest, grantLocationShare, listFriendships, removeFriendship, revokeLocationShare,
   cleanQuery, searchProfiles, sendRequest, setSharingEnabled, type FriendEdge, type Profile,
 } from "@/lib/friends";
+
+// Share sheet, so the person picks who and how.
+function invite() {
+  const text = `I'm using B-line to find food and spots along the Atlanta BeltLine. Join me: ${WEB_URL}`;
+  if (navigator.share) navigator.share({ text }).catch(() => {});
+  else navigator.clipboard?.writeText(text).then(() => window.alert("Invite copied."), () => {});
+}
 
 // Instagram's visual language: near-white surfaces, a pill search field with no
 // border, bold-but-small row titles over grey secondary text, and compact filled
@@ -253,26 +260,14 @@ export default function FriendsPanel({ profile }: { profile: Profile }) {
         )}
       </div>
 
-      {/* Contacts: sample names for now, but Invite is real -- it opens the
-          Messages composer prefilled. See src/lib/contacts.ts. */}
-      <div className={CARD}>
-        <div className="flex items-center gap-2">
-          <SectionTitle>From your contacts</SectionTitle>
-          <span className="rounded-md bg-[#efefef] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-            Sample
-          </span>
+      <div className={`${CARD} flex items-center gap-3`}>
+        <div className="min-w-0 flex-1">
+          <SectionTitle>Invite a friend</SectionTitle>
+          <p className="text-[13px] text-zinc-500">Send them a link to B-line.</p>
         </div>
-        <p className="mt-1 text-[13px] text-zinc-500">Not on B-line yet — invite them by text.</p>
-        <ul className="mt-1.5">
-          {SAMPLE_CONTACTS.map((c) => (
-            <Row key={c.id} title={c.name} subtitle="Not on B-line">
-              <button onClick={() => inviteByText(c)}
-                className={`${BTN_NEUTRAL} flex items-center gap-1.5`}>
-                <MessageSquare size={13} /> Invite
-              </button>
-            </Row>
-          ))}
-        </ul>
+        <button onClick={invite} className={`${BTN_NEUTRAL} flex items-center gap-1.5`}>
+          <MessageSquare size={13} /> Invite
+        </button>
       </div>
 
       <LocationShareSheet

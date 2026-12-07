@@ -1,6 +1,7 @@
 import { ChevronLeft, Share } from "lucide-react";
 import { Link } from "wouter";
 import Screen from "@/components/Screen";
+import { WEB_URL } from "@/lib/external";
 
 // Light Apple-Maps-style trail segment view
 export default function TrailDetail() {
@@ -10,7 +11,7 @@ export default function TrailDetail() {
         <Link href="/map" aria-label="Back" className="absolute left-4 text-[#e0218a]"><ChevronLeft size={24} /></Link>
         <h1 className="text-sm font-bold tracking-widest">TRAIL SEGMENT DETAIL</h1>
         <button aria-label="Share" onClick={() => {
-          const data = { title: "Atlanta BeltLine Eastside Trail", text: "Check out this trail segment on B-line", url: location.href };
+          const data = { title: "Atlanta BeltLine Eastside Trail", text: "Check out this trail segment on B-line", url: `${WEB_URL}/trail` };
           if (navigator.share) navigator.share(data).catch(() => {});
           else navigator.clipboard.writeText(data.url).catch(() => {});
         }} className="absolute right-4 text-[#e0218a]">

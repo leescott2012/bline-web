@@ -7,6 +7,8 @@ const config: CapacitorConfig = {
   appId: "com.blineatlanta.app",
   appName: "B-line",
   webDir: "dist",
+  // Same as --color-ink, so opening the app doesn't flash white before it paints.
+  backgroundColor: "#0b0b0f",
   ios: {
     // "never": hand safe-area insetting entirely to CSS env(safe-area-inset-*)
     // (the pattern already used for every bottom bar). "always" was fighting

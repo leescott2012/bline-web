@@ -315,3 +315,6 @@ New `/walkthrough/:id` (lazy-loaded; PlayCanvas, already a dependency, split int
 
 ### 2026-12-02 — Claude — DONE — Apple map + Look Around (Lee asked)
 Lee asked for Apple's map and Look Around. This narrows the earlier "MapKit declined" decision: that was about **MapKit JS** on the web. Native MapKit inside the iPhone app is free with the developer account. Map tab → **Look Around** opens a native screen (`AppleMapPlugin` in `ios/App/App/AppDelegate.swift`): Apple map, spot pins, satellite toggle, Look Around (iOS 16+). MapLibre is still the map everywhere else (web, Android, navigation). Verified in the iOS 17 Pro simulator; reaches phones only with the next TestFlight build.
+
+### 2026-12-07 — Claude — simulator test pass
+Fixed: double-tap zoom, second "localhost" location prompt (native @capacitor/geolocation, iOS only), fake Where/When pills, map top row + Apple glass buttons, Directions bar overlap, dead Terms links, share URLs, navigation exits, chunk-reload after deploy, weather cache, sample contacts. Not yet click-tested: navigation drift, Saved, Friends, You, Trail.

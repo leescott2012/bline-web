@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Compass, Eye, Loader2, Maximize2, Minimize2, MoreHorizontal, Navigation2, X } from "lucide-react";
+import { ArrowLeft, Compass, Eye, Loader2, Maximize2, Minimize2, Navigation2, X } from "lucide-react";
 import { useLocation, useParams } from "wouter";
 import Screen from "@/components/Screen";
 import RealMapEnhanced from "@/components/RealMapEnhanced";
@@ -261,7 +261,7 @@ export default function Navigate3D() {
           <div className="text-center"><p className="text-[24px] font-black text-black">{route ? new Date(Date.now() + route.durationMin * 60_000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "--"}</p><p className="text-[12px] font-bold uppercase tracking-widest text-zinc-500">arrival</p></div>
           <div className="text-center"><p className="text-[24px] font-black text-black">{route ? Math.ceil(route.durationMin) : "--"}</p><p className="text-[12px] font-bold uppercase tracking-widest text-zinc-500">min</p></div>
           <div className="text-center"><p className="text-[24px] font-black text-black">{route ? route.distanceMi.toFixed(1) : "--"}</p><p className="text-[12px] font-bold uppercase tracking-widest text-zinc-500">mi</p></div>
-          <button type="button" onClick={() => setLoc("/map")} className="ml-4 flex size-12 items-center justify-center rounded-full bg-red-500 text-white shadow-lg active:scale-90" aria-label="Exit navigation"><MoreHorizontal size={24} /></button>
+          <button type="button" onClick={() => setLoc("/map")} className="ml-4 flex size-12 items-center justify-center rounded-full bg-red-500 text-white shadow-lg active:scale-90" aria-label="Exit navigation"><X size={24} /></button>
         </div>
       </div>
     </Screen>

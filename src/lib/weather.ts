@@ -48,7 +48,8 @@ export function useWeatherNow(): WeatherNow | null | undefined {
   const [weather, setWeather] = useState<WeatherNow | null | undefined>(cache ?? undefined);
   useEffect(() => {
     if (cache) return;
-    if (!inflight) inflight = fetchWeather().then((w) => { cache = w; return w; });
+    // A failure isn't cached, so reopening the panel tries again.
+    if (!inflight) inflight = fetchWeather().then((w) => { cache = w; if (!w) inflight = null; return w; });
     inflight.then(setWeather);
   }, []);
   return weather;
