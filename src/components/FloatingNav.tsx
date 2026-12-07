@@ -18,8 +18,8 @@ import { motion, useReducedMotion } from "framer-motion";
 
 const TABS = [
   { icon: Footprints, label: "Explore", href: "/" },
-  { icon: TrendingUp, label: "Trail Market", href: "/market" },
   { icon: Map, label: "Map", href: "/map" },
+  { icon: TrendingUp, label: "The Trail Exchange", href: "/market" },
   { icon: Users, label: "Friends", href: "/friends" },
   { icon: User, label: "You", href: "/profile" },
 ];
@@ -118,6 +118,19 @@ export default function FloatingNav() {
       >
         {TABS.map(({ icon: Icon, label, href }) => {
           const active = loc === href;
+          // The Trail Exchange is the signature tab: raised, glowing, always lit.
+          if (href === "/market")
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-label={label}
+                aria-current={active ? "page" : undefined}
+                className={`relative -my-3 mx-1 grid size-14 place-items-center rounded-full bg-gradient-to-br from-[#ff375f] to-[#bf5af2] shadow-[0_0_22px_rgba(191,90,242,0.65)] ring-2 ${active ? "ring-white" : "ring-white/20"}`}
+              >
+                <Icon size={26} strokeWidth={2.6} className="text-white" />
+              </Link>
+            );
           return (
             <Link
               key={href}
