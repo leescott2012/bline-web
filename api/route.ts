@@ -39,13 +39,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!inAtlanta(body.from) || !inAtlanta(body.to)) return res.status(400).json({ error: "Route must be within Atlanta." });
 
   try {
-    const ors = await fetch("https://api.openrouteservice.org/v2/directions/foot-walking/geojson", {
+    const ors = await fetch("https://api.heigit.org/openrouteservice/v2/directions/foot-walking/geojson", {
       method: "POST",
       headers: { Authorization: orsKey, "Content-Type": "application/json" },
       body: JSON.stringify({ coordinates: [body.from, body.to] }),
       signal: AbortSignal.timeout(10000),
     });
-    if (!ors.ok) return res.status(502).json({ error: "Directions service error." });
+    if (!ors.ok) {
+      console.error("directions provider refused", ors.status);
+      return res.status(502).json({ error: "Directions service error." });
+    }
     return res.status(200).json(await ors.json());
   } catch {
     return res.status(502).json({ error: "Directions service unavailable." });
