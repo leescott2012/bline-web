@@ -63,7 +63,8 @@ export default function Market() {
       const walk = me ? Math.max(1, Math.round((distM(me, [spot.lng, spot.lat]) * 1.25) / WALK_M_PER_MIN)) : null;
       return [{ spot, series, vol, change, walk, open: isOpenNow(spot), color: change < 0 ? DOWN : UP }];
     })
-    .sort((a, b) => b.change - a.change || b.vol - a.vol);
+    .sort((a, b) => b.change - a.change || b.vol - a.vol)
+    .slice(0, 10);
 
   const sel = rows.find((r) => r.spot.id === picked) ?? rows[0];
   const arrow = (c: number) => (c > 0 ? "▲" : c < 0 ? "▼" : "–");
@@ -110,7 +111,8 @@ export default function Market() {
             </Link>
 
             {/* The board */}
-            <div className="mt-3 overflow-hidden rounded-xl border border-white/10 bg-[#0d1117] font-semibold">
+            <p className="mt-4 px-1 text-[13px] font-bold uppercase tracking-[0.2em] text-zinc-400">Top 10 movers</p>
+            <div className="mt-2 overflow-hidden rounded-xl border border-white/10 bg-[#0d1117] font-semibold">
               <div className="grid grid-cols-[1fr_2.4rem_3rem_2.6rem_3.6rem] gap-1 border-b border-white/10 px-3 py-2 text-[10px] uppercase tracking-wider text-zinc-500">
                 <span>Spot</span>
                 <span className="text-right">Vol</span>
@@ -126,7 +128,10 @@ export default function Market() {
                     r === sel ? "bg-white/10" : ""
                   }`}
                 >
-                  <span className="uppercase leading-tight" style={{ color: AMBER }}>{r.spot.name}</span>
+                  <span className="uppercase leading-tight" style={{ color: AMBER }}>
+                    <span className="mr-1.5 text-zinc-500">{rows.indexOf(r) + 1}</span>
+                    {r.spot.name}
+                  </span>
                   <span className="text-right text-white">{r.vol}</span>
                   <span className="text-right" style={{ color: r.color }}>{arrow(r.change)} {Math.abs(r.change)}</span>
                   <span className="text-right text-white">{r.walk == null ? "—" : `${r.walk}m`}</span>
