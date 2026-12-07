@@ -33,7 +33,7 @@ export default function Detail() {
   const isBusiness = !/^park|public art|trail access/i.test(spot.category);
   const walk = walkthroughForSpot(spot.id);
   return (
-    <Screen className="pb-28">
+    <Screen>
       <div className="relative h-80">
         <PhotoCarousel imgs={[...spot.imgs].reverse()} alt={spot.name} auto className="h-full w-full" />
         <button onClick={() => goBack(() => nav("/"))} aria-label="Back"
