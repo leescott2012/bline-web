@@ -3,12 +3,12 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Binoculars, ChevronDown, ChevronLeft, ChevronUp, Flame, Layers, LocateFixed, Toilet } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import * as maplibregl from "maplibre-gl";
-import { Capacitor, registerPlugin } from "@capacitor/core";
 import Screen from "@/components/Screen";
 import RealMapEnhanced from "@/components/RealMapEnhanced";
 import CrowdPanel, { CrowdMetrics } from "@/components/CrowdPanel";
 import InterestSelector from "@/components/InterestSelector";
 import { useSpots } from "@/lib/spots";
+import { AppleMap, IS_IOS } from "@/lib/routing";
 import { hasVerifiedRating } from "@/lib/data";
 import { places, trailSegments } from "@/lib/places";
 import { restrooms } from "@/lib/restrooms";
@@ -68,10 +68,7 @@ function crowdRibbon(points: { lng: number; lat: number; weight: number }[]) {
 }
 
 // Native screen, implemented in ios/App/App/AppDelegate.swift. iPhone only.
-const AppleMap = registerPlugin<{
-  open(o: { spots: { name: string; category: string; lat: number; lng: number }[] }): Promise<void>;
-}>("AppleMap");
-const HAS_APPLE_MAP = Capacitor.getPlatform() === "ios";
+const HAS_APPLE_MAP = IS_IOS;
 
 // One shared shape for every map control so the column reads as a set.
 const CTRL = "grid size-12 place-items-center rounded-full backdrop-blur transition-colors";

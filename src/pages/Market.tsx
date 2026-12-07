@@ -70,6 +70,7 @@ export default function Market() {
   const [me, setMe] = useState<[number, number] | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Trending");
   const [picked, setPicked] = useState<string | null>(null);
+  const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     fetchMarket().then(setQuotes);
     navigator.geolocation?.getCurrentPosition((p) => setMe([p.coords.longitude, p.coords.latitude]), () => {}, { timeout: 8000 });
@@ -106,7 +107,10 @@ export default function Market() {
 
   return (
     <Screen className="overflow-hidden bg-black">
-      <div className="h-full overflow-y-auto pb-[var(--bline-nav-space)]">
+      {/* Black band behind the clock once the skyline has scrolled away, so the
+          sticky pills never slide under the time. */}
+      <div className={`pointer-events-none absolute inset-x-0 top-0 z-20 h-[env(safe-area-inset-top)] bg-black transition-opacity ${scrolled ? "opacity-100" : "opacity-0"}`} />
+      <div onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 120)} className="h-full overflow-y-auto pb-[var(--bline-nav-space)]">
         {/* Skyline header */}
         <header className="relative h-48">
           <img src="/images/piedmont-park-skyline.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
@@ -117,8 +121,8 @@ export default function Market() {
           </div>
         </header>
 
-        <div className="px-4">
-          <div className="mt-1 flex gap-2">
+        <div className="sticky top-[env(safe-area-inset-top)] z-10 bg-black px-4 py-2">
+          <div className="flex gap-2">
             {TABS.map((t) => (
               <button
                 key={t}
@@ -132,7 +136,9 @@ export default function Market() {
               </button>
             ))}
           </div>
+        </div>
 
+        <div className="px-4">
           {!sel ? (
             <div className="mt-4 flex flex-col items-center gap-2 rounded-3xl bg-[#1c1c1e] px-6 py-10 text-center text-zinc-400">
               {tab === "Favorites" ? <Heart size={32} /> : <Flame size={32} />}

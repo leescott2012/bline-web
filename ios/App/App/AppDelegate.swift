@@ -167,8 +167,13 @@ public class AppleMapPlugin: CAPPlugin, CAPBridgedPlugin {
             pin.subtitle = spot["category"] as? String
             return pin
         }
+        // Optional: open zoomed on one place with its Look Around already showing.
+        let focus = (call.getObject("focus")).flatMap { f -> CLLocationCoordinate2D? in
+            guard let lat = (f["lat"] as? NSNumber)?.doubleValue, let lng = (f["lng"] as? NSNumber)?.doubleValue else { return nil }
+            return CLLocationCoordinate2D(latitude: lat, longitude: lng)
+        }
         DispatchQueue.main.async {
-            let map = AppleMapViewController(pins: pins)
+            let map = AppleMapViewController(pins: pins, focus: focus)
             map.modalPresentationStyle = .fullScreen
             self.bridge?.viewController?.present(map, animated: true)
             call.resolve()
@@ -194,9 +199,11 @@ final class AppleMapViewController: UIViewController, MKMapViewDelegate, UIGestu
     private let hint = UILabel()
     private var preview: UIViewController?
     private var lookup: Task<Void, Never>?
+    private let focus: CLLocationCoordinate2D?
 
-    init(pins: [MKPointAnnotation]) {
+    init(pins: [MKPointAnnotation], focus: CLLocationCoordinate2D? = nil) {
         self.pins = pins
+        self.focus = focus
         super.init(nibName: nil, bundle: nil)
     }
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -275,6 +282,10 @@ final class AppleMapViewController: UIViewController, MKMapViewDelegate, UIGestu
                 hint.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -32),
                 hint.heightAnchor.constraint(equalToConstant: 28),
             ])
+            if let focus = focus {
+                map.region = MKCoordinateRegion(center: focus, latitudinalMeters: 350, longitudinalMeters: 350)
+                lookAround(at: focus)
+            }
         }
     }
 
