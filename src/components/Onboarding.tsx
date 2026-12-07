@@ -164,7 +164,12 @@ function AuthCode({ onBack }: { onBack: () => void }) {
             </button>
           </form>
           )}
-          {channel === "phone" && <p className="mt-3 text-center text-[12px] leading-relaxed text-zinc-500">Text delivery requires an enabled SMS provider. Standard message rates may apply.</p>}
+          {channel === "phone" && (
+            <p className="mt-3 text-center text-[12px] leading-relaxed text-zinc-500">
+              By tapping Send code you agree to receive a one-time security code by text from Chamillion Collective. Standard message and data rates may apply. Reply STOP to opt out, HELP for help.{" "}
+              <a href="/terms" target="_blank" rel="noopener" className="underline">Terms</a> and <a href="/privacy" target="_blank" rel="noopener" className="underline">Privacy Policy</a>.
+            </p>
+          )}
         </>
       ) : (
         <form onSubmit={confirmCode} className="mt-7 space-y-2.5">
@@ -205,6 +210,7 @@ function Welcome({ onStart }: { onStart: () => void }) {
       <div className="mt-9">
         <button onClick={onStart} className={BTN}>Get started</button>
         <p className="mt-2 text-center text-[13px] text-zinc-500">Sign in securely with a one-time code by email or text.</p>
+        <p className="mt-3 text-center text-[11px] leading-relaxed text-zinc-600">B-line is independent and not affiliated with, endorsed by, or sponsored by Atlanta BeltLine, Inc. BeltLine is a trademark of Atlanta BeltLine, Inc.</p>
       </div>
       <button onClick={onStart} className="mt-5 w-full py-2 text-center text-[14px] font-semibold text-zinc-300">Already have an account? Sign in</button>
     </Shell>

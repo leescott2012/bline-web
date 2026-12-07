@@ -287,14 +287,14 @@ export default function NavigateEnhanced() {
     if (!map) return;
 
     const pos: [number, number] = [live.position.lng, live.position.lat];
-    const brg =
-      live.position.heading ??
-      (lastFix.current && distM(lastFix.current, pos) > 3
-        ? bearing(lastFix.current, pos)
-        : undefined);
-
-    if (distM(lastFix.current ?? pos, pos) > 1 || !lastFix.current)
-      lastFix.current = pos;
+    // A phone that is standing still still reports fixes that wander. Ignore
+    // anything within GPS error of the last accepted fix, and take direction
+    // from real movement only.
+    // ponytail: fixed 8-30 m threshold; use reported speed if it feels laggy.
+    const last = lastFix.current;
+    if (last && distM(last, pos) < Math.min(30, Math.max(8, live.position.accuracy))) return;
+    const brg = last ? bearing(last, pos) : undefined;
+    lastFix.current = pos;
 
     puckRef.current.setLngLat(pos);
     // Pass `bearing` only when we actually have one. MapLibre tests

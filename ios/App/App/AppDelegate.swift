@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import MapKit
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -46,4 +47,187 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return ApplicationDelegateProxy.shared.application(application, continue: userActivity, restorationHandler: restorationHandler)
     }
 
+}
+
+// Native Apple Maps + Look Around (MapKit is free with the developer account).
+// Lives in this file so the Xcode project doesn't need editing.
+class BLineViewController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(AppleMapPlugin())
+    }
+}
+
+@objc(AppleMapPlugin)
+public class AppleMapPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "AppleMapPlugin"
+    public let jsName = "AppleMap"
+    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise)]
+
+    @objc func open(_ call: CAPPluginCall) {
+        let pins: [MKPointAnnotation] = (call.getArray("spots") as? [[String: Any]] ?? []).compactMap { spot in
+            guard let lat = (spot["lat"] as? NSNumber)?.doubleValue,
+                  let lng = (spot["lng"] as? NSNumber)?.doubleValue else { return nil }
+            let pin = MKPointAnnotation()
+            pin.coordinate = CLLocationCoordinate2D(latitude: lat, longitude: lng)
+            pin.title = spot["name"] as? String
+            pin.subtitle = spot["category"] as? String
+            return pin
+        }
+        DispatchQueue.main.async {
+            let map = AppleMapViewController(pins: pins)
+            map.modalPresentationStyle = .fullScreen
+            self.bridge?.viewController?.present(map, animated: true)
+            call.resolve()
+        }
+    }
+}
+
+final class AppleMapViewController: UIViewController, MKMapViewDelegate, UIGestureRecognizerDelegate {
+    private let map = MKMapView()
+    private let pins: [MKPointAnnotation]
+    private let location = CLLocationManager()
+    private let picked = MKPointAnnotation()
+    private let hint = UILabel()
+    private var preview: UIViewController?
+    private var lookup: Task<Void, Never>?
+
+    init(pins: [MKPointAnnotation]) {
+        self.pins = pins
+        super.init(nibName: nil, bundle: nil)
+    }
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        overrideUserInterfaceStyle = .dark
+        map.frame = view.bounds
+        map.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        map.delegate = self
+        map.showsUserLocation = true
+        // Eastside Trail behind Ponce City Market.
+        map.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 33.7719, longitude: -84.3648),
+                                        latitudinalMeters: 1800, longitudinalMeters: 1800)
+        map.addAnnotations(pins)
+        view.addSubview(map)
+        location.requestWhenInUseAuthorization()
+
+        let close = button(nil, "xmark") { [weak self] in self?.dismiss(animated: true) }
+        close.accessibilityLabel = "Close"
+        let style = button("Satellite", "square.2.layers.3d") { [weak self] in
+            guard let map = self?.map else { return }
+            map.mapType = map.mapType == .standard ? .hybridFlyover : .standard
+        }
+        let bar = UIStackView(arrangedSubviews: [close, style])
+        bar.spacing = 8
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(bar)
+
+        let me = MKUserTrackingButton(mapView: map)
+        me.backgroundColor = UIColor(white: 0.07, alpha: 0.92)
+        me.layer.cornerRadius = 10
+        me.tintColor = .white
+        me.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(me)
+
+        NSLayoutConstraint.activate([
+            bar.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            bar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+            me.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12),
+            me.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -32),
+        ])
+
+        // Look Around, Apple Maps style: tap any street and the preview follows.
+        if #available(iOS 16.0, *) {
+            let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
+            tap.delegate = self
+            map.addGestureRecognizer(tap)
+
+            hint.text = "  Tap any street to look there  "
+            hint.font = .preferredFont(forTextStyle: .footnote)
+            hint.textColor = .white
+            hint.backgroundColor = UIColor(white: 0.07, alpha: 0.92)
+            hint.textAlignment = .center
+            hint.layer.cornerRadius = 14
+            hint.clipsToBounds = true
+            hint.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(hint)
+
+            let look = MKLookAroundViewController()
+            addChild(look)
+            look.view.layer.cornerRadius = 16
+            look.view.clipsToBounds = true
+            look.view.isHidden = true
+            look.view.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(look.view)
+            look.didMove(toParent: self)
+            preview = look
+
+            NSLayoutConstraint.activate([
+                look.view.topAnchor.constraint(equalTo: bar.bottomAnchor, constant: 10),
+                look.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
+                look.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12),
+                look.view.heightAnchor.constraint(equalToConstant: 220),
+                hint.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+                hint.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -32),
+                hint.heightAnchor.constraint(equalToConstant: 28),
+            ])
+        }
+    }
+
+    // Taps on a pin are left to the pin (didSelect below).
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        var v = touch.view
+        while let current = v {
+            if current is MKAnnotationView { return false }
+            v = current.superview
+        }
+        return true
+    }
+
+    @objc private func tapped(_ g: UITapGestureRecognizer) {
+        let coordinate = map.convert(g.location(in: map), toCoordinateFrom: map)
+        picked.coordinate = coordinate
+        picked.title = "Looking here"
+        if !map.annotations.contains(where: { $0 === picked }) { map.addAnnotation(picked) }
+        if #available(iOS 16.0, *) { lookAround(at: coordinate) }
+    }
+
+    func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
+        if #available(iOS 16.0, *), let pin = view.annotation, pin is MKPointAnnotation {
+            lookAround(at: pin.coordinate)
+        }
+    }
+
+    private func button(_ title: String?, _ icon: String, _ action: @escaping () -> Void) -> UIButton {
+        let b = UIButton(type: .system, primaryAction: UIAction { _ in action() })
+        var c = UIButton.Configuration.filled()
+        c.title = title
+        c.image = UIImage(systemName: icon)
+        c.imagePadding = 6
+        c.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(scale: .medium)
+        c.cornerStyle = .capsule
+        c.baseBackgroundColor = UIColor(white: 0.07, alpha: 0.92)
+        c.baseForegroundColor = .white
+        b.configuration = c
+        return b
+    }
+
+    func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+        guard annotation is MKPointAnnotation else { return nil }
+        let view = MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: nil)
+        view.canShowCallout = true
+        return view
+    }
+
+    @available(iOS 16.0, *)
+    private func lookAround(at coordinate: CLLocationCoordinate2D) {
+        lookup?.cancel()
+        lookup = Task { @MainActor in
+            let scene = try? await MKLookAroundSceneRequest(coordinate: coordinate).scene
+            guard !Task.isCancelled, let look = preview as? MKLookAroundViewController else { return }
+            look.scene = scene
+            look.view.isHidden = scene == nil
+            hint.text = scene == nil ? "  No Look Around there. Tap a nearby street  " : "  Tap the picture for full screen  "
+        }
+    }
 }

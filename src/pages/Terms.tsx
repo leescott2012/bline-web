@@ -18,12 +18,12 @@ import LegalLayout, { H2, P, Strong, UL, LI, A } from "@/components/LegalLayout"
 
 export default function Terms() {
   return (
-    <LegalLayout title="Terms of Service" lastUpdated="August 26, 2026">
+    <LegalLayout title="Terms of Service" lastUpdated="December 1, 2026">
       <P>
         B-line is operated by <Strong>Chamillion Collective</Strong> ("B-line," "we,"
         "us"). By using B-line you agree to these terms. They're written in
         plain English — if something's unclear, email
-        <A href="mailto:ariyaonellc@outlook.com"> ariyaonellc@outlook.com</A>.
+        <A href="mailto:support@chamillioncollective.com"> support@chamillioncollective.com</A>.
       </P>
 
       <H2>1. Who can use B-line</H2>
@@ -44,8 +44,8 @@ export default function Terms() {
       </P>
       <P>
         The BeltLine trail data, spot and business listings, descriptions,
-        and third-party photography shown in B-line are curated or licensed
-        by us (or hotlinked from their original public sources, credited
+        and third-party photography shown in B-line are curated by us (or
+        hotlinked from their original public sources, credited
         where shown) — they are not user-generated content and this section
         doesn't apply to them.
       </P>
@@ -90,6 +90,24 @@ export default function Terms() {
         judgment, follow posted signage, and be aware of your surroundings —
         B-line is not a substitute for careful navigation, especially near
         traffic or trail crossings.
+      </P>
+
+      <P>
+        <Strong>Friend location and safety.</Strong> Don't rely on friend location for
+        your safety. Share your location only with people you trust, and use Block
+        on a friend's row in Friends to remove someone and stop sharing with them.
+        You can report a user from the same button or by emailing
+        <A href="mailto:support@chamillioncollective.com"> support@chamillioncollective.com</A>.
+      </P>
+      <P>
+        <Strong>Independent app.</Strong> B-line is independent and not affiliated with,
+        endorsed by, or sponsored by Atlanta BeltLine, Inc. BeltLine is a trademark of
+        Atlanta BeltLine, Inc.
+      </P>
+      <P>
+        <Strong>Text messages.</Strong> If you sign in by text, you agree to receive a
+        one-time security code by text from Chamillion Collective. Standard message and
+        data rates may apply. Reply STOP to opt out, HELP for help.
       </P>
 
       <H2>5. Reservations and outbound links</H2>
@@ -160,7 +178,7 @@ export default function Terms() {
       <H2>12. Contact</H2>
       <P>
         Questions or concerns:
-        <A href="mailto:ariyaonellc@outlook.com"> ariyaonellc@outlook.com</A>.
+        <A href="mailto:support@chamillioncollective.com"> support@chamillioncollective.com</A>.
       </P>
     </LegalLayout>
   );

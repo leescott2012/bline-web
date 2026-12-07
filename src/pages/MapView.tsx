@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { ChevronDown, ChevronLeft, ChevronUp, Flame, Layers, LocateFixed, Toilet } from "lucide-react";
+import { Binoculars, ChevronDown, ChevronLeft, ChevronUp, Flame, Layers, LocateFixed, Toilet } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import * as maplibregl from "maplibre-gl";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import Screen from "@/components/Screen";
 import RealMapEnhanced from "@/components/RealMapEnhanced";
 import CrowdPanel, { CrowdMetrics } from "@/components/CrowdPanel";
@@ -12,6 +13,7 @@ import { hasVerifiedRating } from "@/lib/data";
 import { places, trailSegments } from "@/lib/places";
 import { restrooms } from "@/lib/restrooms";
 import { useCrowd } from "@/lib/crowd";
+import { useLiveLocation } from "@/lib/useLiveLocation";
 import { useMapInterests, getActiveInterests, interestOf, INTERESTS } from "@/lib/mapInterests";
 
 // Map tab. The map is the content: no spot deck, no panel pinned over it --
@@ -64,6 +66,12 @@ function crowdRibbon(points: { lng: number; lat: number; weight: number }[]) {
     })),
   };
 }
+
+// Native screen, implemented in ios/App/App/AppDelegate.swift. iPhone only.
+const AppleMap = registerPlugin<{
+  open(o: { spots: { name: string; category: string; lat: number; lng: number }[] }): Promise<void>;
+}>("AppleMap");
+const HAS_APPLE_MAP = Capacitor.getPlatform() === "ios";
 
 // One shared shape for every map control so the column reads as a set.
 const CTRL = "grid size-12 place-items-center rounded-full backdrop-blur transition-colors";
@@ -127,6 +135,22 @@ export default function MapView() {
       duration: 700,
     });
   };
+
+  // "You are here" dot. Position stays on the device. addTo() also moves the
+  // marker over when the map is rebuilt.
+  const { position } = useLiveLocation(true);
+  const you = useRef<maplibregl.Marker | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !position) return;
+    if (!you.current) {
+      const el = document.createElement("div");
+      el.className = "bline-you-dot";
+      el.setAttribute("aria-label", "Your location");
+      you.current = new maplibregl.Marker({ element: el });
+    }
+    you.current.setLngLat([position.lng, position.lat]).addTo(map);
+  }, [position, mapReady, mapGeneration]);
 
   // Render the real spots, filtered by the active interests. Until now the map
   // drew ~8 hardcoded `geoPins` from data.ts and `activeInterests` was computed
@@ -406,6 +430,15 @@ export default function MapView() {
             <p><span className="text-zinc-400">When — </span><span className="font-bold">Open now</span></p>
           </div>
         </header>
+      )}
+
+      {HAS_APPLE_MAP && !heat && (
+        <button
+          onClick={() => AppleMap.open({ spots: spots.map(({ name, category, lat, lng }) => ({ name, category, lat, lng })) })}
+          className="absolute left-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 flex items-center gap-2 rounded-full bg-[#101014]/90 px-4 py-3 text-[13px] font-bold text-white backdrop-blur">
+          <Binoculars size={16} aria-hidden="true" />
+          Look Around
+        </button>
       )}
 
       {/* Idle, the controls compact into a staggered stack -- one thumb-sized

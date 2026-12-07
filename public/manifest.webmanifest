@@ -2,7 +2,7 @@
   "name": "B-line",
   "short_name": "B-line",
   "description": "Everything happening on the Atlanta BeltLine",
-  "start_url": "/",
+  "start_url": "/app",
   "display": "standalone",
   "background_color": "#0b0b0f",
   "theme_color": "#0b0b0f",
