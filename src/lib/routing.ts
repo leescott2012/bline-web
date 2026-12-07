@@ -38,9 +38,14 @@ interface OrsResponse {
 
 const M_TO_MI = 0.000621371;
 
+export const IS_IOS = Capacitor.getPlatform() === "ios";
+
 // iPhone only: Apple's directions (no key, no quota). The server route is the backup.
-const AppleRoute = registerPlugin<{
+export const AppleMap = registerPlugin<{
   route(o: { from: [number, number]; to: [number, number] }): Promise<OrsResponse>;
+  // Apple's 3D map behind the page while walking. `route` redraws the line.
+  nav(o: { center: [number, number]; heading?: number; route?: [number, number][] }): Promise<void>;
+  navEnd(): Promise<void>;
 }>("AppleMap");
 
 async function fetchServerRoute(from: [number, number], to: [number, number]): Promise<OrsResponse | null> {
@@ -72,8 +77,8 @@ function formatDist(m: number): string {
 
 export async function fetchRoute(from: [number, number], to: [number, number]): Promise<RouteResult | null> {
   try {
-    const apple = Capacitor.getPlatform() === "ios"
-      ? await AppleRoute.route({ from, to }).catch(() => null)
+    const apple = IS_IOS
+      ? await AppleMap.route({ from, to }).catch(() => null)
       : null;
     const data = apple ?? (await fetchServerRoute(from, to));
     if (!data) return null;

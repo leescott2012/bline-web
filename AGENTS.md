@@ -321,3 +321,6 @@ Fixed: double-tap zoom, second "localhost" location prompt (native @capacitor/ge
 
 ### 2026-12-07 — Claude — DONE — Apple walking directions on iPhone
 MKDirections via AppleMapPlugin.route, same shape as /api/route; ORS stays the backup and web/Android source. Privacy page lists Apple.
+
+### 2026-12-07 — Claude — Apple 3D map in walking navigation (iPhone)
+Lee asked for the Apple Maps look. On iOS, `NavigateEnhanced` no longer draws MapLibre: `AppleMap.nav` puts a native `MKMapView` behind the see-through web view (`html.apple-nav`), so turn cards, voice and rerouting stay in web code. Map follows light/dark. It does not take touches (no panning). Cards restyled to match; web keeps MapLibre. Reaches phones with the next TestFlight build.

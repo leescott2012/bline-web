@@ -267,3 +267,12 @@ body {
   font-weight: 800;
   letter-spacing: 0.04em;
 }
+
+/* Walking navigation on iPhone: Apple's map sits behind the web page. */
+html.apple-nav,
+html.apple-nav body,
+html.apple-nav #root,
+html.apple-nav #root > div,
+html.apple-nav #root > div > div {
+  background: transparent !important;
+}

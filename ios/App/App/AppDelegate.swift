@@ -62,7 +62,65 @@ public class AppleMapPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "AppleMapPlugin"
     public let jsName = "AppleMap"
     public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise),
-                                                  CAPPluginMethod(name: "route", returnType: CAPPluginReturnPromise)]
+                                                  CAPPluginMethod(name: "route", returnType: CAPPluginReturnPromise),
+                                                  CAPPluginMethod(name: "nav", returnType: CAPPluginReturnPromise),
+                                                  CAPPluginMethod(name: "navEnd", returnType: CAPPluginReturnPromise)]
+
+    // Walking navigation: Apple's 3D map slid in behind the (see-through) web
+    // page, so the turn cards, voice and rerouting stay in the web code.
+    // ponytail: the web page takes all touches, so this map only follows the
+    // walker; forward touches to it if panning is wanted.
+    private var navMap: MKMapView?
+    private var navHeading: CLLocationDirection = 0
+
+    @objc func nav(_ call: CAPPluginCall) {
+        func coordinate(_ p: [NSNumber]) -> CLLocationCoordinate2D? {
+            p.count == 2 ? CLLocationCoordinate2D(latitude: p[1].doubleValue, longitude: p[0].doubleValue) : nil
+        }
+        guard let center = (call.getArray("center") as? [NSNumber]).flatMap(coordinate) else { return call.reject("center is required") }
+        let line = (call.getArray("route") as? [[NSNumber]])?.compactMap(coordinate)
+        let heading = call.getDouble("heading")
+        DispatchQueue.main.async {
+            guard let web = self.bridge?.webView else { return call.reject("No web view") }
+            let map = self.navMap ?? {
+                let m = MKMapView(frame: web.bounds)
+                m.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                m.delegate = self
+                m.showsUserLocation = true
+                m.showsBuildings = true
+                m.showsCompass = false
+                if #available(iOS 16.0, *) { m.preferredConfiguration = MKStandardMapConfiguration(elevationStyle: .realistic) }
+                // Keeps the walker below the middle, clear of both cards.
+                m.layoutMargins = UIEdgeInsets(top: 330, left: 12, bottom: 150, right: 12)
+                web.isOpaque = false
+                web.backgroundColor = .clear
+                web.scrollView.backgroundColor = .clear
+                web.scrollView.insertSubview(m, at: 0)
+                self.navMap = m
+                return m
+            }()
+            if let line = line, let end = line.last {
+                map.removeOverlays(map.overlays)
+                map.removeAnnotations(map.annotations.filter { $0 is MKPointAnnotation })
+                map.addOverlay(MKPolyline(coordinates: line, count: line.count), level: .aboveLabels)
+                let pin = MKPointAnnotation()
+                pin.coordinate = end
+                map.addAnnotation(pin)
+            }
+            if let heading = heading { self.navHeading = heading }
+            map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 420, pitch: 60, heading: self.navHeading), animated: line == nil)
+            call.resolve()
+        }
+    }
+
+    @objc func navEnd(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            self.navMap?.removeFromSuperview()
+            self.navMap = nil
+            self.bridge?.webView?.isOpaque = true
+            call.resolve()
+        }
+    }
 
     // Apple walking directions, returned in the same GeoJSON shape as /api/route
     // so the web side has one parser.
@@ -115,6 +173,16 @@ public class AppleMapPlugin: CAPPlugin, CAPBridgedPlugin {
             self.bridge?.viewController?.present(map, animated: true)
             call.resolve()
         }
+    }
+}
+
+extension AppleMapPlugin: MKMapViewDelegate {
+    public func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+        guard let line = overlay as? MKPolyline else { return MKOverlayRenderer(overlay: overlay) }
+        let r = MKPolylineRenderer(polyline: line)
+        r.strokeColor = .systemBlue
+        r.lineWidth = 9
+        return r
     }
 }
 

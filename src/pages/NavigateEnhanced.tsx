@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, CornerUpRight, CornerUpLeft, Flag, Navigation2, X, ChevronDown, Volume2, VolumeX } from "lucide-react";
+import { ArrowUp, CornerUpRight, CornerUpLeft, Flag, Navigation2, X, List, Volume2, VolumeX } from "lucide-react";
 import { useLocation, useParams } from "wouter";
 import * as maplibregl from "maplibre-gl";
 import Screen from "@/components/Screen";
 import RealMapEnhanced from "@/components/RealMapEnhanced";
 import { navRoute, navSteps, distM, nearestPointOnSegment } from "@/lib/data";
 import { useSpots } from "@/lib/spots";
-import { fetchRoute, cumulative, bearing, type RouteResult, type RouteStep } from "@/lib/routing";
+import { fetchRoute, AppleMap, IS_IOS, cumulative, bearing, type RouteResult, type RouteStep } from "@/lib/routing";
 import { useLiveLocation } from "@/lib/useLiveLocation";
 import { goBack } from "@/lib/external";
 
@@ -288,11 +288,28 @@ export default function NavigateEnhanced() {
     });
   }, [step, routeCoords]);
 
+  // iPhone: Apple's own 3D map instead of ours. The page goes see-through.
+  const navigating = !!route;
+  useEffect(() => {
+    if (!IS_IOS || !navigating) return;
+    document.documentElement.classList.add("apple-nav");
+    return () => {
+      document.documentElement.classList.remove("apple-nav");
+      AppleMap.navEnd();
+    };
+  }, [navigating]);
+  useEffect(() => {
+    if (!IS_IOS || !route) return;
+    const c = route.coordinates;
+    const at = lastFix.current ?? c[0];
+    AppleMap.nav({ route: c, center: at, heading: bearing(at, c[Math.min(2, c.length - 1)]) });
+  }, [route]);
+
   // Real GPS mode
   useEffect(() => {
-    if (route === undefined || !route || !live.position || !puckRef.current) return;
+    if (!route || !live.position) return;
     const map = mapRef.current;
-    if (!map) return;
+    if (!IS_IOS && (!map || !puckRef.current)) return;
 
     const pos: [number, number] = [live.position.lng, live.position.lat];
     // A phone that is standing still still reports fixes that wander. Ignore
@@ -304,14 +321,15 @@ export default function NavigateEnhanced() {
     const brg = last ? bearing(last, pos) : undefined;
     lastFix.current = pos;
 
-    puckRef.current.setLngLat(pos);
+    puckRef.current?.setLngLat(pos);
+    if (IS_IOS) AppleMap.nav({ center: pos, heading: brg });
     // Pass `bearing` only when we actually have one. MapLibre tests
     // `'bearing' in options`, so an explicit `undefined` is treated as a
     // supplied value and lands in the camera transform as NaN -- which throws
     // "Invalid LngLat (NaN, NaN)" and blanks the screen. brg is undefined for
     // any device that reports no heading and hasn't moved 3m, i.e. anyone
     // standing still.
-    if (follow.current)
+    if (map && follow.current)
       map.easeTo({ center: pos, ...(brg == null ? {} : { bearing: brg }), duration: 400 });
 
     const along = progressAlong(pos, routeCoords, cum.current);
@@ -433,43 +451,40 @@ export default function NavigateEnhanced() {
     );
 
   return (
-    <Screen className="overflow-hidden bg-[#bcd9ea]">
-      <RealMapEnhanced
-        interactive
-        decorations={false}
-        autoPitch={false}
-        zoom={15.5}
-        center={routeCoords[0]}
-        attribution="bottom-left"
-        onMap={(m) => {
-          mapRef.current = m;
-          setMapGeneration((generation) => generation + 1);
-        }}
-        className="absolute inset-0 [--bline-map-ctrl-bottom:calc(13.5rem+max(0.75rem,env(safe-area-inset-bottom)))]"
-      />
+    <Screen className={`overflow-hidden ${IS_IOS ? "bg-transparent" : "bg-[#bcd9ea]"}`}>
+      {!IS_IOS && (
+        <RealMapEnhanced
+          interactive
+          decorations={false}
+          autoPitch={false}
+          zoom={15.5}
+          center={routeCoords[0]}
+          attribution="bottom-left"
+          onMap={(m) => {
+            mapRef.current = m;
+            setMapGeneration((generation) => generation + 1);
+          }}
+          className="absolute inset-0 [--bline-map-ctrl-bottom:calc(13.5rem+max(0.75rem,env(safe-area-inset-bottom)))]"
+        />
+      )}
 
       {/* ── Top instruction banner (premium styling) ── */}
       <div className="pointer-events-none absolute inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10">
-        <div className="overflow-hidden rounded-3xl shadow-2xl">
+        <div className="overflow-hidden rounded-[2.25rem] bg-[#2c2c2e]/95 text-white shadow-2xl ring-1 ring-white/10">
           {/* Main instruction */}
-          <div className="flex items-center gap-4 bg-gradient-to-r from-black/95 to-black/80 p-5 text-white">
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-hot/20">
-              <StepIcon size={24} strokeWidth={2.5} className="text-hot" />
-            </div>
+          <div className="flex items-center gap-5 px-6 py-5">
+            <StepIcon size={40} strokeWidth={2.5} className="shrink-0" />
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-zinc-300">In {step.dist}</p>
-              <p className="mt-0.5 truncate text-2xl font-bold leading-none">{step.text}</p>
+              <p className="text-sm font-semibold text-zinc-400">{step.dist}</p>
+              <p className="line-clamp-2 text-[26px] font-bold leading-tight">{step.text}</p>
             </div>
           </div>
 
           {/* Next maneuver preview */}
           {NextIcon && nextStep && (
-            <div className="flex items-center gap-3 border-t border-white/10 bg-black/70 px-5 py-3 text-zinc-300">
-              <NextIcon size={18} strokeWidth={2.5} className="shrink-0 text-zinc-400" />
-              <p className="min-w-0 truncate text-[14px]">
-                <span className="text-zinc-500">then </span>
-                {nextStep.text}
-              </p>
+            <div className="flex items-center gap-5 bg-white/10 px-6 py-3.5 text-zinc-300">
+              <NextIcon size={24} strokeWidth={2.5} className="mx-2 shrink-0 text-zinc-400" />
+              <p className="min-w-0 truncate text-lg">{nextStep.text}</p>
             </div>
           )}
 
@@ -491,7 +506,7 @@ export default function NavigateEnhanced() {
 
       {/* ── Steps list (collapsible) ── */}
       {expandedSteps && (
-        <div className="pointer-events-auto absolute inset-x-3 top-[max(16rem,env(safe-area-inset-top))] z-10 max-h-64 overflow-y-auto rounded-2xl bg-black/90 shadow-2xl backdrop-blur">
+        <div className="pointer-events-auto absolute inset-x-3 top-[max(19rem,env(safe-area-inset-top))] z-10 max-h-64 overflow-y-auto rounded-2xl bg-black/90 shadow-2xl backdrop-blur">
           <div className="divide-y divide-zinc-700">
             {routeSteps.map((s, i) => {
               const StepIco = stepIcon[s.icon];
@@ -529,29 +544,25 @@ export default function NavigateEnhanced() {
 
       {/* ── Bottom ETA card (premium) ── */}
       <div className="pointer-events-auto absolute inset-x-0 bottom-0 z-10 space-y-3 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        {/* Steps toggle + voice */}
+        {/* Steps list + voice */}
         <div className="flex gap-2">
-          <button
-            onClick={() => setExpandedSteps(!expandedSteps)}
-            className="flex flex-1 items-center justify-between rounded-2xl bg-black/70 px-4 py-2.5 text-sm font-semibold text-white hover:bg-black/80"
-          >
-            <span>{routeSteps.length} steps</span>
-            <ChevronDown
-              size={18}
-              className={`transition-transform ${expandedSteps ? "rotate-180" : ""}`}
-            />
-          </button>
-          <button
-            onClick={toggleMute}
-            aria-label={muted ? "Turn voice directions on" : "Mute voice directions"}
-            className="flex items-center justify-center rounded-2xl bg-black/70 px-4 text-white hover:bg-black/80"
-          >
-            {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-          </button>
+          {[
+            { label: "All steps", Icon: List, onClick: () => setExpandedSteps(!expandedSteps) },
+            { label: muted ? "Turn voice directions on" : "Mute voice directions", Icon: muted ? VolumeX : Volume2, onClick: toggleMute },
+          ].map(({ label, Icon, onClick }) => (
+            <button
+              key={Icon === List ? "steps" : "voice"}
+              onClick={onClick}
+              aria-label={label}
+              className="flex size-14 items-center justify-center rounded-full bg-white/90 text-[#007aff] shadow-lg dark:bg-[#2c2c2e]/95"
+            >
+              <Icon size={22} />
+            </button>
+          ))}
         </div>
 
         {/* ETA card */}
-        <div className="rounded-3xl bg-white/95 p-5 shadow-xl backdrop-blur">
+        <div className="rounded-[2.5rem] bg-white/90 px-4 py-4 text-zinc-900 shadow-xl dark:bg-[#2c2c2e]/95 dark:text-white">
           {arrived ? (
             <div className="text-center">
               <p className="text-3xl font-bold text-zinc-900">🎉</p>
@@ -564,32 +575,25 @@ export default function NavigateEnhanced() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-3 gap-4 text-center">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
-                    Arrival
-                  </p>
-                  <p className="mt-1 text-2xl font-bold text-zinc-900">{eta.arr || "—"}</p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
-                    Duration
-                  </p>
-                  <p className="mt-1 text-2xl font-bold text-zinc-900">{eta.min}m</p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
-                    Distance
-                  </p>
-                  <p className="mt-1 text-2xl font-bold text-zinc-900">{eta.mi}mi</p>
-                </div>
+              <div className="flex items-center gap-2 text-center">
+                {[
+                  [eta.arr || "—", "arrival"],
+                  [eta.min, "min"],
+                  [eta.mi, "mi"],
+                ].map(([value, unit]) => (
+                  <div key={unit} className="flex-1">
+                    <p className="text-[28px] font-bold leading-tight">{value}</p>
+                    <p className="text-base text-zinc-500">{unit}</p>
+                  </div>
+                ))}
+                <button
+                  onClick={endNav}
+                  aria-label="End navigation"
+                  className="flex size-14 shrink-0 items-center justify-center rounded-full bg-[#ff3b30] text-white"
+                >
+                  <X size={24} strokeWidth={3} />
+                </button>
               </div>
-              <button
-                onClick={endNav}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-hot to-accent py-3 font-semibold text-white hover:shadow-lg"
-              >
-                <X size={18} /> End Navigation
-              </button>
             </>
           )}
         </div>
