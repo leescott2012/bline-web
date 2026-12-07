@@ -11,6 +11,13 @@ const LAT = 33.7726, LON = -84.366;
 
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
 
+// Accept the .p8 however it was pasted: real or literal newlines, spaces,
+// with or without the BEGIN/END lines.
+const pem = (raw: string) => {
+  const body = raw.replace(/\\n/g, "").replace(/-----[^-]+-----/g, "").replace(/[\s"']/g, "");
+  return `-----BEGIN PRIVATE KEY-----\n${body.match(/.{1,64}/g)?.join("\n")}\n-----END PRIVATE KEY-----\n`;
+};
+
 function token(teamId: string, keyId: string, serviceId: string, key: string) {
   const now = Math.floor(Date.now() / 1000);
   const head = b64({ alg: "ES256", kid: keyId, id: `${teamId}.${serviceId}` });
@@ -39,10 +46,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const r = await fetch(`https://weatherkit.apple.com/api/v1/weather/en/${LAT}/${LON}?dataSets=currentWeather`, {
-      headers: { Authorization: `Bearer ${token(team, kid, sid, key.replace(/\\n/g, "\n"))}` },
+      headers: { Authorization: `Bearer ${token(team, kid, sid, pem(key))}` },
       signal: AbortSignal.timeout(8000),
     });
-    if (!r.ok) return res.status(502).json({ error: "Weather service error." });
+    if (!r.ok) {
+      console.error("weatherkit rejected", r.status);
+      return res.status(502).json({ error: "Weather service error." });
+    }
     const cw = (await r.json()).currentWeather;
     if (!cw) return res.status(502).json({ error: "No current weather." });
     res.setHeader("Cache-Control", "public, s-maxage=600");
@@ -51,7 +61,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       label: String(cw.conditionCode).replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase(),
       code: wmo(String(cw.conditionCode)),
     });
-  } catch {
+  } catch (e) {
+    console.error("weatherkit failed", (e as Error).message);
     return res.status(502).json({ error: "Weather service unavailable." });
   }
 }
