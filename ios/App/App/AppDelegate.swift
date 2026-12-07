@@ -61,7 +61,43 @@ class BLineViewController: CAPBridgeViewController {
 public class AppleMapPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "AppleMapPlugin"
     public let jsName = "AppleMap"
-    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise)]
+    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise),
+                                                  CAPPluginMethod(name: "route", returnType: CAPPluginReturnPromise)]
+
+    // Apple walking directions, returned in the same GeoJSON shape as /api/route
+    // so the web side has one parser.
+    @objc func route(_ call: CAPPluginCall) {
+        func item(_ key: String) -> MKMapItem? {
+            guard let p = call.getArray(key) as? [NSNumber], p.count == 2 else { return nil }
+            return MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: p[1].doubleValue, longitude: p[0].doubleValue)))
+        }
+        guard let from = item("from"), let to = item("to") else { return call.reject("from and to are required") }
+        let request = MKDirections.Request()
+        request.source = from
+        request.destination = to
+        request.transportType = .walking
+        MKDirections(request: request).calculate { response, error in
+            guard let route = response?.routes.first else { return call.reject(error?.localizedDescription ?? "No route") }
+            let line = route.polyline
+            let coordinates = (0..<line.pointCount).map { i -> [Double] in
+                let c = line.points()[i].coordinate
+                return [c.longitude, c.latitude]
+            }
+            // Apple puts a step's turn at the END of its distance; ORS at the start.
+            let steps: [[String: Any]] = route.steps.enumerated().map { i, step in
+                let last = i == route.steps.count - 1
+                let text = step.instructions
+                let type = last ? 10 : text.contains("left") ? 0 : text.contains("right") ? 1 : 6
+                let name = text.range(of: " onto ").map { String(text[$0.upperBound...]) } ?? "-"
+                return ["instruction": text, "type": type, "name": name,
+                        "distance": last ? 0 : route.steps[i + 1].distance]
+            }
+            call.resolve(["features": [[
+                "geometry": ["coordinates": coordinates],
+                "properties": ["segments": [["distance": route.distance, "duration": route.expectedTravelTime, "steps": steps]]],
+            ]]])
+        }
+    }
 
     @objc func open(_ call: CAPPluginCall) {
         let pins: [MKPointAnnotation] = (call.getArray("spots") as? [[String: Any]] ?? []).compactMap { spot in

@@ -240,8 +240,8 @@ export default function NavigateEnhanced() {
 
         // Destination marker
         const dest = document.createElement("div");
-        dest.innerHTML = `<div style="font-size: 28px; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.4));">📍</div>`;
-        new maplibregl.Marker({ element: dest, anchor: "bottom" })
+        dest.innerHTML = `<div style="width:22px;height:22px;border-radius:50%;background:#c026d3;border:5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.4);"></div>`;
+        new maplibregl.Marker({ element: dest, anchor: "center" })
           .setLngLat(routeCoords[routeCoords.length - 1])
           .addTo(map);
 
@@ -255,7 +255,14 @@ export default function NavigateEnhanced() {
           .setLngLat(routeCoords[0])
           .addTo(map);
 
-        map.jumpTo({ center: routeCoords[0], zoom: 15.5, pitch: 55 });
+        // Walker's-eye view: low and close, facing along the route, with the
+        // puck in the lower part of the screen so the way ahead is visible.
+        const ahead = routeCoords[Math.min(2, routeCoords.length - 1)];
+        map.jumpTo({
+          center: routeCoords[0], zoom: 18.5, pitch: 62,
+          bearing: bearing(routeCoords[0], ahead),
+          padding: { top: 260, bottom: 0, left: 0, right: 0 },
+        });
       }
       // Re-attached on every run (cleanup removes it), incl. after a reroute.
       map.on("dragstart", onDragStart);

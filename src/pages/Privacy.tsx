@@ -190,7 +190,11 @@ export default function Privacy() {
         <LI><Strong>Vercel</Strong> — hosts the application and its serverless functions;
           sees standard request metadata (like IP address) in server logs.
           <A href="https://vercel.com/legal/privacy-policy"> Vercel Privacy Policy</A>.</LI>
-        <LI><Strong>OpenRouteService</Strong> — calculates walking directions. Receives your
+        <LI><Strong>Apple</Strong> — on iPhone, supplies the Apple map, Look Around and
+          walking directions. Receives the area you're viewing and, for directions,
+          your starting and destination coordinates. <A href="https://www.apple.com/legal/privacy/">Apple Privacy Policy</A>.</LI>
+        <LI><Strong>OpenRouteService</Strong> — calculates walking directions on the web and
+          Android, and on iPhone when Apple's are unavailable. Receives your
           starting coordinates and your chosen destination's coordinates for
           each route you request. <A href="https://openrouteservice.org/privacy-policy/">OpenRouteService Privacy Policy</A>.</LI>
         <LI><Strong>CARTO, Esri ArcGIS Online, and OpenTopoMap</Strong> — supply the map's
