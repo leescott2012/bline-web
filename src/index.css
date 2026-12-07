@@ -39,6 +39,8 @@ body,
      status bar. Scrolling belongs to the panes inside (Screen, the card sheet),
      never to the document. */
   position: fixed;
+  /* No double-tap zoom: quick repeat taps (PIN keypad) blew the app up 3x. */
+  touch-action: manipulation;
   inset: 0;
   overflow: hidden;
   overscroll-behavior: none;

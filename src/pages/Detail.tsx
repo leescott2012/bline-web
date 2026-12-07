@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronLeft, Share, Heart, Star, ChevronRight, ExternalLink, Store, Footprints } from "lucide-react";
-import { Link, useParams } from "wouter";
+import { Link, useLocation, useParams } from "wouter";
 import Screen from "@/components/Screen";
 import { getBookingProvider, hasVerifiedRating, isOpenNow, hoursStatusLabel } from "@/lib/data";
 import { useSpots } from "@/lib/spots";
@@ -8,11 +8,11 @@ import { RICH_DATA } from "@/lib/richData";
 import PhotoCarousel from "@/components/PhotoCarousel";
 import TellUsSheet from "@/components/TellUsSheet";
 import { useFavorites, toggleFav } from "@/lib/favorites";
-import { openExternalLink } from "@/lib/external";
+import { openExternalLink, goBack, WEB_URL } from "@/lib/external";
 import { walkthroughForSpot } from "@/lib/walkthroughs";
 
 async function shareSpot(name: string) {
-  const data = { title: name, text: `Check out ${name} on B-line`, url: location.href };
+  const data = { title: name, text: `Check out ${name} on B-line`, url: WEB_URL + location.pathname };
   try {
     if (navigator.share) await navigator.share(data);
     else await navigator.clipboard.writeText(data.url);
@@ -21,6 +21,7 @@ async function shareSpot(name: string) {
 
 export default function Detail() {
   const { id } = useParams<{ id: string }>();
+  const [, nav] = useLocation();
   const spots = useSpots();
   const spot = spots.find((s) => s.id === id) ?? spots[0];
   const saved = useFavorites().includes(spot.id);
@@ -32,13 +33,13 @@ export default function Detail() {
   const isBusiness = !/^park|public art|trail access/i.test(spot.category);
   const walk = walkthroughForSpot(spot.id);
   return (
-    <Screen className="pb-28">
+    <Screen>
       <div className="relative h-80">
         <PhotoCarousel imgs={[...spot.imgs].reverse()} alt={spot.name} auto className="h-full w-full" />
-        <Link href="/" aria-label="Back"
+        <button onClick={() => goBack(() => nav("/"))} aria-label="Back"
           className="absolute left-4 top-[max(1rem,env(safe-area-inset-top))] grid size-11 place-items-center rounded-full bg-black/50 text-white">
           <ChevronLeft size={22} />
-        </Link>
+        </button>
         <div className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] flex gap-2">
           <button aria-label="Share" onClick={() => shareSpot(spot.name)} className="grid size-11 place-items-center rounded-full bg-black/50"><Share size={18} /></button>
           <button aria-label={saved ? "Remove from saved" : "Save"} aria-pressed={saved}
@@ -121,7 +122,7 @@ export default function Detail() {
             carry their own menu data. */}
       </div>
 
-      <div className="sticky bottom-0 z-20 flex gap-2 bg-gradient-to-t from-ink via-ink/95 to-transparent p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-0 z-20 flex gap-2 border-t border-line bg-ink p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Link href={`/navigate/${spot.id}`}
           className="block flex-1 rounded-full border border-line py-4 text-center text-lg font-semibold">
           Directions

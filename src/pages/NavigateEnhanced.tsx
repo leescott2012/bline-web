@@ -8,6 +8,7 @@ import { navRoute, navSteps, distM, nearestPointOnSegment } from "@/lib/data";
 import { useSpots } from "@/lib/spots";
 import { fetchRoute, cumulative, bearing, type RouteResult, type RouteStep } from "@/lib/routing";
 import { useLiveLocation } from "@/lib/useLiveLocation";
+import { goBack } from "@/lib/external";
 
 const DEFAULT_DEST_ID = "krog-street";
 const TOTAL_MI = 1.4,
@@ -369,6 +370,8 @@ export default function NavigateEnhanced() {
     setRecenterVisible(false);
   };
 
+  const endNav = () => goBack(() => nav("/"));
+
   const StepIcon = stepIcon[step.icon];
   const nextStep = routeSteps[stepIdx + 1];
   const NextIcon = nextStep ? stepIcon[nextStep.icon] : null;
@@ -405,6 +408,19 @@ export default function NavigateEnhanced() {
         </p>
         <button onClick={() => window.history.back()} className="rounded-full border border-line px-5 py-2 text-sm">
           Go back
+        </button>
+      </Screen>
+    );
+
+  // Until the real route arrives there is nothing true to show: no placeholder
+  // turns, times or distances.
+  if (route === undefined)
+    return (
+      <Screen className="flex flex-col items-center justify-center gap-4 px-8 text-center">
+        <Navigation2 size={32} className="animate-pulse text-zinc-500" />
+        <p className="text-lg font-bold">Finding your route…</p>
+        <button onClick={endNav} className="rounded-full border border-line px-5 py-2 text-sm">
+          Cancel
         </button>
       </Screen>
     );
@@ -535,6 +551,9 @@ export default function NavigateEnhanced() {
               <p className="mt-2 text-lg font-bold text-zinc-900">
                 You've arrived at {destSpot.name}
               </p>
+              <button onClick={endNav} className="mt-4 w-full rounded-full bg-gradient-to-r from-hot to-accent py-3 font-semibold text-white">
+                Done
+              </button>
             </div>
           ) : (
             <>
@@ -559,7 +578,7 @@ export default function NavigateEnhanced() {
                 </div>
               </div>
               <button
-                onClick={() => nav("/trail")}
+                onClick={endNav}
                 className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-hot to-accent py-3 font-semibold text-white hover:shadow-lg"
               >
                 <X size={18} /> End Navigation

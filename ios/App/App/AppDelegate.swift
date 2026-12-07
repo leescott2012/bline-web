@@ -201,12 +201,14 @@ final class AppleMapViewController: UIViewController, MKMapViewDelegate, UIGestu
     private func button(_ title: String?, _ icon: String, _ action: @escaping () -> Void) -> UIButton {
         let b = UIButton(type: .system, primaryAction: UIAction { _ in action() })
         var c = UIButton.Configuration.filled()
+        c.baseBackgroundColor = UIColor(white: 0.07, alpha: 0.92)
+        // Apple's own glass pill where the phone has it (iOS 26+).
+        if #available(iOS 26.0, *) { c = .glass() }
         c.title = title
         c.image = UIImage(systemName: icon)
         c.imagePadding = 6
         c.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(scale: .medium)
         c.cornerStyle = .capsule
-        c.baseBackgroundColor = UIColor(white: 0.07, alpha: 0.92)
         c.baseForegroundColor = .white
         b.configuration = c
         return b

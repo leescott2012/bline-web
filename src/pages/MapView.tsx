@@ -411,7 +411,7 @@ export default function MapView() {
           focused conditions view, so it deliberately removes competing chrome. */}
       {!heat && <InterestSelector open={filtersOpen} onOpenChange={setFiltersOpen} />}
 
-      {heat ? (
+      {heat && (
         <section className="absolute inset-x-4 top-[max(0.75rem,env(safe-area-inset-top))] z-10">
           <div className="relative flex min-h-8 items-center pl-7 text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
             <button aria-label="Exit crowd-density view" onClick={() => setHeat(false)} className="absolute left-0 grid size-7 place-items-center">
@@ -421,21 +421,12 @@ export default function MapView() {
           </div>
           <CrowdMetrics crowd={crowd} />
         </section>
-      ) : (
-        /* Right-anchored so it clears the filter chip on the left; gap-4 because
-           shrink-wrapping ran the two labels together as "Eastside TrailWhen". */
-        <header className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 max-w-[58%]">
-          <div className="flex items-center gap-3 rounded-full bg-[#101014]/90 px-3.5 py-2.5 text-[13px] backdrop-blur">
-            <p><span className="text-zinc-400">Where — </span><span className="font-bold">Eastside Trail</span></p>
-            <p><span className="text-zinc-400">When — </span><span className="font-bold">Open now</span></p>
-          </div>
-        </header>
       )}
 
       {HAS_APPLE_MAP && !heat && (
         <button
           onClick={() => AppleMap.open({ spots: spots.map(({ name, category, lat, lng }) => ({ name, category, lat, lng })) })}
-          className="absolute left-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 flex items-center gap-2 rounded-full bg-[#101014]/90 px-4 py-3 text-[13px] font-bold text-white backdrop-blur">
+          className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex h-11 items-center gap-2 rounded-full border border-white/15 bg-[#101014]/70 px-3.5 py-2.5 text-[14px] font-semibold text-white shadow-lg backdrop-blur-xl backdrop-saturate-150">
           <Binoculars size={16} aria-hidden="true" />
           Look Around
         </button>

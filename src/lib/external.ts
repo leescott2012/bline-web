@@ -12,3 +12,13 @@ export async function openExternalLink(event: MouseEvent<HTMLAnchorElement>, url
   event.preventDefault();
   await Browser.open({ url, toolbarColor: "#111116" });
 }
+
+// The public web address. location.href inside the native app is capacitor://,
+// which nobody else can open.
+export const WEB_URL = "https://bline.chamillioncollective.com";
+
+/** Back to wherever you came from; `fallback` when this screen was opened directly. */
+export function goBack(fallback: () => void) {
+  if (window.history.length > 1) window.history.back();
+  else fallback();
+}

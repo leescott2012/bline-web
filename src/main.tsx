@@ -1,5 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import "./lib/nativeGeolocation";
 import App from "./App";
 import "./index.css";
 import { initSentry } from "./lib/sentry";

@@ -45,7 +45,7 @@ export default function InterestSelector({
       <button
         onClick={() => onOpenChange(true)}
         aria-label="Filter map by interest"
-        className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex items-center gap-2 rounded-full bg-[#101014]/90 px-3.5 py-2.5 text-[14px] font-semibold text-white shadow-lg backdrop-blur"
+        className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex h-11 items-center gap-2 rounded-full border border-white/15 bg-[#101014]/70 px-3.5 py-2.5 text-[14px] font-semibold text-white shadow-lg backdrop-blur-xl backdrop-saturate-150"
       >
         <SlidersHorizontal size={16} />
         {activeCount > 0 && (

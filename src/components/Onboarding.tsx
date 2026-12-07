@@ -3,6 +3,7 @@ import { ChevronLeft, Flame, Mail, MapPin, Smartphone, Users } from "lucide-reac
 import { requestOtp, signOut, type OtpChannel, verifyOtp } from "@/lib/auth";
 import { claimUsername } from "@/lib/friends";
 import { refreshProfile } from "@/lib/profile";
+import { openExternalLink, WEB_URL } from "@/lib/external";
 
 const USERNAME_RE = /^[a-z0-9_.]{3,20}$/;
 const BTN = "w-full rounded-xl bg-hot py-3.5 text-[15px] font-semibold text-on-brand disabled:opacity-50";
@@ -167,7 +168,7 @@ function AuthCode({ onBack }: { onBack: () => void }) {
           {channel === "phone" && (
             <p className="mt-3 text-center text-[12px] leading-relaxed text-zinc-500">
               By tapping Send code you agree to receive a one-time security code by text from Chamillion Collective. Standard message and data rates may apply. Reply STOP to opt out, HELP for help.{" "}
-              <a href="/terms" target="_blank" rel="noopener" className="underline">Terms</a> and <a href="/privacy" target="_blank" rel="noopener" className="underline">Privacy Policy</a>.
+              <a href="/terms" target="_blank" rel="noopener" onClick={(e) => { void openExternalLink(e, `${WEB_URL}/terms`); }} className="underline">Terms</a> and <a href="/privacy" target="_blank" rel="noopener" onClick={(e) => { void openExternalLink(e, `${WEB_URL}/privacy`); }} className="underline">Privacy Policy</a>.
             </p>
           )}
         </>
