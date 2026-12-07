@@ -82,10 +82,14 @@ public class AppleMapPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
-final class AppleMapViewController: UIViewController, MKMapViewDelegate {
+final class AppleMapViewController: UIViewController, MKMapViewDelegate, UIGestureRecognizerDelegate {
     private let map = MKMapView()
     private let pins: [MKPointAnnotation]
     private let location = CLLocationManager()
+    private let picked = MKPointAnnotation()
+    private let hint = UILabel()
+    private var preview: UIViewController?
+    private var lookup: Task<Void, Never>?
 
     init(pins: [MKPointAnnotation]) {
         self.pins = pins
@@ -113,21 +117,85 @@ final class AppleMapViewController: UIViewController, MKMapViewDelegate {
             guard let map = self?.map else { return }
             map.mapType = map.mapType == .standard ? .hybridFlyover : .standard
         }
-        var row = [close, style]
-        if #available(iOS 16.0, *) {
-            row.append(button("Look Around", "binoculars.fill") { [weak self] in
-                guard let self else { return }
-                self.lookAround(at: self.map.centerCoordinate)
-            })
-        }
-        let bar = UIStackView(arrangedSubviews: row)
+        let bar = UIStackView(arrangedSubviews: [close, style])
         bar.spacing = 8
         bar.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(bar)
+
+        let me = MKUserTrackingButton(mapView: map)
+        me.backgroundColor = UIColor(white: 0.07, alpha: 0.92)
+        me.layer.cornerRadius = 10
+        me.tintColor = .white
+        me.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(me)
+
         NSLayoutConstraint.activate([
             bar.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             bar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+            me.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12),
+            me.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -32),
         ])
+
+        // Look Around, Apple Maps style: tap any street and the preview follows.
+        if #available(iOS 16.0, *) {
+            let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
+            tap.delegate = self
+            map.addGestureRecognizer(tap)
+
+            hint.text = "  Tap any street to look there  "
+            hint.font = .preferredFont(forTextStyle: .footnote)
+            hint.textColor = .white
+            hint.backgroundColor = UIColor(white: 0.07, alpha: 0.92)
+            hint.textAlignment = .center
+            hint.layer.cornerRadius = 14
+            hint.clipsToBounds = true
+            hint.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(hint)
+
+            let look = MKLookAroundViewController()
+            addChild(look)
+            look.view.layer.cornerRadius = 16
+            look.view.clipsToBounds = true
+            look.view.isHidden = true
+            look.view.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(look.view)
+            look.didMove(toParent: self)
+            preview = look
+
+            NSLayoutConstraint.activate([
+                look.view.topAnchor.constraint(equalTo: bar.bottomAnchor, constant: 10),
+                look.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
+                look.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12),
+                look.view.heightAnchor.constraint(equalToConstant: 220),
+                hint.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+                hint.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -32),
+                hint.heightAnchor.constraint(equalToConstant: 28),
+            ])
+        }
+    }
+
+    // Taps on a pin are left to the pin (didSelect below).
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        var v = touch.view
+        while let current = v {
+            if current is MKAnnotationView { return false }
+            v = current.superview
+        }
+        return true
+    }
+
+    @objc private func tapped(_ g: UITapGestureRecognizer) {
+        let coordinate = map.convert(g.location(in: map), toCoordinateFrom: map)
+        picked.coordinate = coordinate
+        picked.title = "Looking here"
+        if !map.annotations.contains(where: { $0 === picked }) { map.addAnnotation(picked) }
+        if #available(iOS 16.0, *) { lookAround(at: coordinate) }
+    }
+
+    func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
+        if #available(iOS 16.0, *), let pin = view.annotation, pin is MKPointAnnotation {
+            lookAround(at: pin.coordinate)
+        }
     }
 
     private func button(_ title: String?, _ icon: String, _ action: @escaping () -> Void) -> UIButton {
@@ -148,32 +216,18 @@ final class AppleMapViewController: UIViewController, MKMapViewDelegate {
         guard annotation is MKPointAnnotation else { return nil }
         let view = MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: nil)
         view.canShowCallout = true
-        if #available(iOS 16.0, *) {
-            let look = UIButton(type: .system)
-            look.setImage(UIImage(systemName: "binoculars.fill"), for: .normal)
-            look.frame = CGRect(x: 0, y: 0, width: 44, height: 44)
-            look.accessibilityLabel = "Look Around"
-            view.rightCalloutAccessoryView = look
-        }
         return view
-    }
-
-    func mapView(_ mapView: MKMapView, annotationView view: MKAnnotationView, calloutAccessoryControlTapped control: UIControl) {
-        if #available(iOS 16.0, *), let pin = view.annotation { lookAround(at: pin.coordinate) }
     }
 
     @available(iOS 16.0, *)
     private func lookAround(at coordinate: CLLocationCoordinate2D) {
-        Task { @MainActor in
-            if let scene = try? await MKLookAroundSceneRequest(coordinate: coordinate).scene {
-                present(MKLookAroundViewController(scene: scene), animated: true)
-            } else {
-                let alert = UIAlertController(title: "No Look Around here",
-                                              message: "Move the map to a nearby street and try again.",
-                                              preferredStyle: .alert)
-                alert.addAction(UIAlertAction(title: "OK", style: .default))
-                present(alert, animated: true)
-            }
+        lookup?.cancel()
+        lookup = Task { @MainActor in
+            let scene = try? await MKLookAroundSceneRequest(coordinate: coordinate).scene
+            guard !Task.isCancelled, let look = preview as? MKLookAroundViewController else { return }
+            look.scene = scene
+            look.view.isHidden = scene == nil
+            hint.text = scene == nil ? "  No Look Around there. Tap a nearby street  " : "  Tap the picture for full screen  "
         }
     }
 }
