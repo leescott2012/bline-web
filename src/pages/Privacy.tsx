@@ -198,8 +198,8 @@ export default function Privacy() {
           receives the map area you're viewing (which reveals your
           approximate location) and your IP address directly from your
           browser as you pan and zoom, the way any map tile provider works.</LI>
-        <LI><Strong>Open-Meteo</Strong> — provides the BeltLine weather conditions shown in
-          the app. Only ever queried for one fixed reference point on the
+        <LI><Strong>Apple Weather, with Open-Meteo as backup</Strong> — provides the BeltLine
+          weather conditions shown in the app. Only ever queried for one fixed reference point on the
           trail; your own location is not sent to it.</LI>
         <LI><Strong>Sentry</Strong> — error and performance monitoring. Receives crash
           reports, stack traces, and performance traces. We do not enable

@@ -50,6 +50,12 @@ export function CrowdMetrics({ crowd }: { crowd: Crowd }) {
           <p className="mt-0.5 line-clamp-2 text-[12px] font-medium leading-tight text-zinc-600">{small}</p>
         </div>
       ))}
+      {weather?.apple && (
+        <a href="https://weatherkit.apple.com/legal-attribution.html" target="_blank" rel="noreferrer"
+          className="col-start-2 text-center text-[11px] font-medium text-white underline">
+          Apple Weather · data sources
+        </a>
+      )}
     </div>
   );
 }

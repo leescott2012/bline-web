@@ -8,6 +8,15 @@ import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&ur
 
 initSentry();
 
+// A tab left open across a deploy asks for page files that no longer exist.
+// Reload once to pick up the new ones.
+window.addEventListener("vite:preloadError", (event) => {
+  if (sessionStorage.getItem("bline-reloaded")) return;
+  sessionStorage.setItem("bline-reloaded", "1");
+  event.preventDefault();
+  window.location.reload();
+});
+
 // MapLibre 6 finds its worker next to its own module via import.meta.url. Once
 // Vite bundles it that file isn't there, and inside the native app the
 // capacitor:// origin fails its http(s) check -> no worker, blank map. Point it
