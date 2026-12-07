@@ -327,3 +327,6 @@ Lee asked for the Apple Maps look. On iOS, `NavigateEnhanced` no longer draws Ma
 
 ### 2026-12-07 — Claude — Trail Exchange tab (Lee asked)
 New `/market` tab replaces the heart in the bottom bar (rising-chart icon); favorites moved to a "Saved places" row on You (`/saved` still works). Stock-board look from Lee's NYC bar photo: per spot VOL (distinct people who opened it, got directions or saved it, trailing 7 days), CHG vs last week, WALK minutes from you, HOURS. Data from `spot_market()` in `supabase-spot-market-migration.sql` (NOT YET APPLIED — Lee pastes it): one row per person/place/action/day, aggregates only, 3-person floor like crowd_density. Until applied, or until real activity, the tab says "Not enough activity yet". No fake numbers.
+
+### 2026-12-07 — Claude — Look Around on every spot (iPhone) + Trail Exchange header fix
+Spot pages get a "Look Around" row (iOS only) that opens the native Apple map zoomed on the spot with its Look Around preview already loaded (`AppleMap.open({ focus })`). The plugin is now registered once in `src/lib/routing.ts` (`AppleMap`, `IS_IOS`). Trail Exchange: tab pills stick below the clock when scrolling.

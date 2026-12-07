@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, Share, Heart, Star, ChevronRight, ExternalLink, Store, Footprints } from "lucide-react";
+import { ChevronLeft, Share, Heart, Star, ChevronRight, ExternalLink, Store, Footprints, Binoculars } from "lucide-react";
 import { Link, useLocation, useParams } from "wouter";
 import Screen from "@/components/Screen";
 import { getBookingProvider, hasVerifiedRating, isOpenNow, hoursStatusLabel } from "@/lib/data";
@@ -11,6 +11,7 @@ import { useFavorites, toggleFav } from "@/lib/favorites";
 import { openExternalLink, goBack, WEB_URL } from "@/lib/external";
 import { walkthroughForSpot } from "@/lib/walkthroughs";
 import { logActivity } from "@/lib/market";
+import { AppleMap, IS_IOS } from "@/lib/routing";
 
 async function shareSpot(name: string) {
   const data = { title: name, text: `Check out ${name} on B-line`, url: WEB_URL + location.pathname };
@@ -105,6 +106,25 @@ export default function Detail() {
             <p className="mt-1 text-[15px] text-zinc-400">{spot.walk} · Eastside Trail</p>
           </div>
         </Link>
+
+        {IS_IOS && (
+          <button
+            onClick={() =>
+              AppleMap.open({
+                spots: spots.map(({ name, category, lat, lng }) => ({ name, category, lat, lng })),
+                focus: { lat: spot.lat, lng: spot.lng },
+              })
+            }
+            className="mt-4 flex w-full items-center gap-3 rounded-2xl border border-line px-4 py-3 text-left"
+          >
+            <Binoculars size={20} className="shrink-0 text-accent" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold">Look Around</span>
+              <span className="block truncate text-sm text-zinc-400">See the street outside {spot.name}</span>
+            </span>
+            <ChevronRight size={16} className="shrink-0 text-zinc-400" />
+          </button>
+        )}
 
         {walk && (
           <Link href={`/walkthrough/${walk.id}`} className="mt-4 flex items-center gap-3 rounded-2xl border border-line px-4 py-3">

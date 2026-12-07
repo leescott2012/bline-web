@@ -43,6 +43,8 @@ export const IS_IOS = Capacitor.getPlatform() === "ios";
 // iPhone only: Apple's directions (no key, no quota). The server route is the backup.
 export const AppleMap = registerPlugin<{
   route(o: { from: [number, number]; to: [number, number] }): Promise<OrsResponse>;
+  // Apple map screen; `focus` opens on one place with Look Around showing.
+  open(o: { spots: { name: string; category: string; lat: number; lng: number }[]; focus?: { lat: number; lng: number } }): Promise<void>;
   // Apple's 3D map behind the page while walking. `route` redraws the line.
   nav(o: { center: [number, number]; heading?: number; route?: [number, number][] }): Promise<void>;
   navEnd(): Promise<void>;
