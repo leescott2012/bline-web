@@ -33,7 +33,7 @@ import LegalLayout, { H2, P, Strong, UL, LI, A } from "@/components/LegalLayout"
 
 export default function Privacy() {
   return (
-    <LegalLayout title="Privacy Policy" lastUpdated="August 26, 2026">
+    <LegalLayout title="Privacy Policy" lastUpdated="December 7, 2026">
       <P>
         B-line is operated by <Strong>Ariya One LLC</Strong>, d/b/a <Strong>Chamillion
         Collective</Strong>, a Georgia limited liability company ("B-line," "we," "us").
@@ -58,6 +58,8 @@ export default function Privacy() {
         <LI><Strong>The crowd heatmap never reveals anyone's exact location.</Strong> It's
           rounded to city-block-sized cells and only shown once at least
           three people are in a cell.</LI>
+        <LI><Strong>Trail Market counts are anonymous.</Strong> We record which places you open or
+          get directions to (once per day) and show only totals of three or more people.</LI>
         <LI><Strong>Walking directions go to OpenRouteService</Strong>, a routing provider
           that receives your start and end coordinates to calculate the route.</LI>
         <LI><Strong>Your real contacts are never read or uploaded.</Strong> The Friends

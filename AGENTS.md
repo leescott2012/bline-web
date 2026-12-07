@@ -324,3 +324,6 @@ MKDirections via AppleMapPlugin.route, same shape as /api/route; ORS stays the b
 
 ### 2026-12-07 — Claude — Apple 3D map in walking navigation (iPhone)
 Lee asked for the Apple Maps look. On iOS, `NavigateEnhanced` no longer draws MapLibre: `AppleMap.nav` puts a native `MKMapView` behind the see-through web view (`html.apple-nav`), so turn cards, voice and rerouting stay in web code. Map follows light/dark. It does not take touches (no panning). Cards restyled to match; web keeps MapLibre. Reaches phones with the next TestFlight build.
+
+### 2026-12-07 — Claude — Trail Exchange tab (Lee asked)
+New `/market` tab replaces the heart in the bottom bar (rising-chart icon); favorites moved to a "Saved places" row on You (`/saved` still works). Stock-board look from Lee's NYC bar photo: per spot VOL (distinct people who opened it, got directions or saved it, trailing 7 days), CHG vs last week, WALK minutes from you, HOURS. Data from `spot_market()` in `supabase-spot-market-migration.sql` (NOT YET APPLIED — Lee pastes it): one row per person/place/action/day, aggregates only, 3-person floor like crowd_density. Until applied, or until real activity, the tab says "Not enough activity yet". No fake numbers.
