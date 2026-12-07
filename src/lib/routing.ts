@@ -1,3 +1,4 @@
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { distM } from "@/lib/data";
 import { supabase } from "./supabase";
 // Real turn-by-turn directions via OpenRouteService (free API key, foot-walking
@@ -37,6 +38,24 @@ interface OrsResponse {
 
 const M_TO_MI = 0.000621371;
 
+// iPhone only: Apple's directions (no key, no quota). The server route is the backup.
+const AppleRoute = registerPlugin<{
+  route(o: { from: [number, number]; to: [number, number] }): Promise<OrsResponse>;
+}>("AppleMap");
+
+async function fetchServerRoute(from: [number, number], to: [number, number]): Promise<OrsResponse | null> {
+  // ORS key stays server-side; the proxy needs the signed-in user's token.
+  const { data: session } = await supabase.auth.getSession();
+  const token = session.session?.access_token;
+  if (!token) return null;
+  const res = await fetch("https://bline-web.vercel.app/api/route", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from, to }),
+  });
+  return res.ok ? res.json() : null;
+}
+
 // ORS maneuver types -> our icon set. Anything not a clear left/right/arrival
 // reads as "continue straight".
 const STEP_ICON: Record<number, RouteStep["icon"]> = {
@@ -53,17 +72,11 @@ function formatDist(m: number): string {
 
 export async function fetchRoute(from: [number, number], to: [number, number]): Promise<RouteResult | null> {
   try {
-    // ORS key stays server-side; the proxy needs the signed-in user's token.
-    const { data: session } = await supabase.auth.getSession();
-    const token = session.session?.access_token;
-    if (!token) return null;
-    const res = await fetch("https://bline-web.vercel.app/api/route", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to }),
-    });
-    if (!res.ok) return null;
-    const data: OrsResponse = await res.json();
+    const apple = Capacitor.getPlatform() === "ios"
+      ? await AppleRoute.route({ from, to }).catch(() => null)
+      : null;
+    const data = apple ?? (await fetchServerRoute(from, to));
+    if (!data) return null;
     const feature = data.features?.[0];
     const coordinates = feature?.geometry?.coordinates;
     const segment = feature?.properties?.segments?.[0];

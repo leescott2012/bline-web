@@ -240,8 +240,8 @@ export default function NavigateEnhanced() {
 
         // Destination marker
         const dest = document.createElement("div");
-        dest.innerHTML = `<div style="font-size: 28px; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.4));">📍</div>`;
-        new maplibregl.Marker({ element: dest, anchor: "bottom" })
+        dest.innerHTML = `<div style="width:22px;height:22px;border-radius:50%;background:#c026d3;border:5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.4);"></div>`;
+        new maplibregl.Marker({ element: dest, anchor: "center" })
           .setLngLat(routeCoords[routeCoords.length - 1])
           .addTo(map);
 

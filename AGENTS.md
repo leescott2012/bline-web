@@ -318,3 +318,6 @@ Lee asked for Apple's map and Look Around. This narrows the earlier "MapKit decl
 
 ### 2026-12-07 — Claude — simulator test pass
 Fixed: double-tap zoom, second "localhost" location prompt (native @capacitor/geolocation, iOS only), fake Where/When pills, map top row + Apple glass buttons, Directions bar overlap, dead Terms links, share URLs, navigation exits, chunk-reload after deploy, weather cache, sample contacts. Not yet click-tested: navigation drift, Saved, Friends, You, Trail.
+
+### 2026-12-07 — Claude — DONE — Apple walking directions on iPhone
+MKDirections via AppleMapPlugin.route, same shape as /api/route; ORS stays the backup and web/Android source. Privacy page lists Apple.
