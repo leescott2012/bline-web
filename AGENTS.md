@@ -330,3 +330,6 @@ New `/market` tab replaces the heart in the bottom bar (rising-chart icon); favo
 
 ### 2026-12-07 — Claude — Look Around on every spot (iPhone) + Trail Exchange header fix
 Spot pages get a "Look Around" row (iOS only) that opens the native Apple map zoomed on the spot with its Look Around preview already loaded (`AppleMap.open({ focus })`). The plugin is now registered once in `src/lib/routing.ts` (`AppleMap`, `IS_IOS`). Trail Exchange: tab pills stick below the clock when scrolling.
+
+### 2026-12-12 — Claude — Supabase back up; spot market migration APPLIED
+The bline Supabase project had auto-paused (free tier), so the app was down. The free-project limit is 2, so at Lee's call the Dumpstr project was paused and bline restored. `supabase-spot-market-migration.sql` is now applied and verified (`spot_market()` exists and returns rows only once 3+ people count). Free projects pause after ~7 idle days: Pro plan is the lasting fix (Lee's decision).
