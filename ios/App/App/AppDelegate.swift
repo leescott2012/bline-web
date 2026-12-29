@@ -161,8 +161,9 @@ public class AppleMapPlugin: CAPPlugin, CAPBridgedPlugin {
         let pins: [MKPointAnnotation] = (call.getArray("spots") as? [[String: Any]] ?? []).compactMap { spot in
             guard let lat = (spot["lat"] as? NSNumber)?.doubleValue,
                   let lng = (spot["lng"] as? NSNumber)?.doubleValue else { return nil }
-            let pin = MKPointAnnotation()
+            let pin = SpotPin()
             pin.coordinate = CLLocationCoordinate2D(latitude: lat, longitude: lng)
+            pin.view = SavedView(spot["look"])
             pin.title = spot["name"] as? String
             pin.subtitle = spot["category"] as? String
             return pin
@@ -174,8 +175,9 @@ public class AppleMapPlugin: CAPPlugin, CAPBridgedPlugin {
             return CLLocationCoordinate2D(latitude: lat, longitude: lng)
         }
         let focusName = focusInfo?["name"] as? String
+        let focusView = SavedView(focusInfo?["look"])
         DispatchQueue.main.async {
-            let map = AppleMapViewController(pins: pins, focus: focus, focusName: focusName)
+            let map = AppleMapViewController(pins: pins, focus: focus, focusName: focusName, focusView: focusView)
             map.modalPresentationStyle = .fullScreen
             self.bridge?.viewController?.present(map, animated: true)
             call.resolve()
@@ -191,6 +193,46 @@ extension AppleMapPlugin: MKMapViewDelegate {
         r.lineWidth = 9
         return r
     }
+}
+
+/// The view picked ahead of time for a spot (src/lib/lookPoints.ts).
+struct SavedView {
+    /// Apple's Place ID. Asking for the place, not a coordinate, makes Apple
+    /// aim the camera at its front door.
+    let place: String?
+    /// Neighbour the view belongs to, when it isn't the spot's own door.
+    let near: String?
+    /// Nearest street point with imagery, for spots Apple doesn't list and for
+    /// phones older than iOS 18, which can't look a Place ID up.
+    let point: CLLocationCoordinate2D?
+
+    init?(_ value: Any?) {
+        guard let v = value as? [String: Any] else { return nil }
+        place = v["place"] as? String
+        near = v["near"] as? String
+        if let at = v["at"] as? [NSNumber], at.count == 2 {
+            point = CLLocationCoordinate2D(latitude: at[0].doubleValue, longitude: at[1].doubleValue)
+        } else {
+            point = nil
+        }
+    }
+
+    @available(iOS 16.0, *)
+    @MainActor func scene() async -> (scene: MKLookAroundScene, point: CLLocationCoordinate2D?)? {
+        if #available(iOS 18.0, *), let place = place, let id = MKMapItem.Identifier(rawValue: place),
+           let item = try? await MKMapItemRequest(mapItemIdentifier: id).mapItem,
+           let scene = try? await MKLookAroundSceneRequest(mapItem: item).scene {
+            return (scene, nil)
+        }
+        if let point = point, let scene = try? await MKLookAroundSceneRequest(coordinate: point).scene {
+            return (scene, point)
+        }
+        return nil
+    }
+}
+
+final class SpotPin: MKPointAnnotation {
+    var view: SavedView?
 }
 
 /// Small marker for the street point the Look Around camera is standing on.
@@ -220,11 +262,13 @@ final class AppleMapViewController: UIViewController, MKMapViewDelegate, UIGestu
     private var search = 0
     private let focus: CLLocationCoordinate2D?
     private let focusName: String?
+    private let focusView: SavedView?
 
-    init(pins: [MKPointAnnotation], focus: CLLocationCoordinate2D? = nil, focusName: String? = nil) {
+    init(pins: [MKPointAnnotation], focus: CLLocationCoordinate2D? = nil, focusName: String? = nil, focusView: SavedView? = nil) {
         self.pins = pins
         self.focus = focus
         self.focusName = focusName
+        self.focusView = focusView
         super.init(nibName: nil, bundle: nil)
     }
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -332,7 +376,7 @@ final class AppleMapViewController: UIViewController, MKMapViewDelegate, UIGestu
                 picked.coordinate = focus
                 picked.title = focusName ?? "Looking here"
                 map.addAnnotation(picked)
-                lookAround(at: focus, name: focusName)
+                lookAround(at: focus, name: focusName, saved: focusView)
             }
         }
     }
@@ -362,7 +406,7 @@ final class AppleMapViewController: UIViewController, MKMapViewDelegate, UIGestu
             picked.coordinate = pin.coordinate
             picked.title = pin.title ?? "Looking here"
             if !map.annotations.contains(where: { $0 === picked }) { map.addAnnotation(picked) }
-            lookAround(at: pin.coordinate, name: pin.title)
+            lookAround(at: pin.coordinate, name: pin.title, saved: (pin as? SpotPin)?.view)
         }
     }
 
@@ -405,7 +449,7 @@ final class AppleMapViewController: UIViewController, MKMapViewDelegate, UIGestu
     /// scene is cleared first: showing the last spot's street while the new
     /// search runs would be the one thing this screen must never do.
     @available(iOS 16.0, *)
-    private func lookAround(at coordinate: CLLocationCoordinate2D, name: String? = nil) {
+    private func lookAround(at coordinate: CLLocationCoordinate2D, name: String? = nil, saved: SavedView? = nil) {
         search += 1
         spot = (coordinate, name)
         geocoder?.cancelGeocode()
@@ -415,7 +459,22 @@ final class AppleMapViewController: UIViewController, MKMapViewDelegate, UIGestu
         appleMapsButton?.isHidden = true
         spinner?.startAnimating()
         hint.text = name.map { "  Finding the street by \($0)…  " } ?? "  Looking around…  "
-        lookFinder?.start(spot: coordinate)
+        map.removeAnnotation(camera)
+        guard let saved = saved else { lookFinder?.start(spot: coordinate); return }
+        let id = search
+        Task { @MainActor [weak self] in
+            let found = await saved.scene()
+            guard let self = self, self.search == id else { return }
+            guard let found = found else { self.lookFinder?.start(spot: coordinate); return }
+            if let point = found.point {
+                let meters = MKMapPoint(coordinate).distance(to: MKMapPoint(point))
+                self.show(LookAroundFinder.Hit(scene: found.scene, coordinate: point, meters: meters))
+            } else {
+                self.spinner?.stopAnimating()
+                (self.preview as? MKLookAroundViewController)?.scene = found.scene
+                self.hint.text = "  \(saved.near.map { "View by \($0)" } ?? name ?? "Street view")  "
+            }
+        }
     }
 
     @available(iOS 16.0, *)
