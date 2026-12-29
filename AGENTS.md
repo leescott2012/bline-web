@@ -345,3 +345,6 @@ Look Around accuracy (see CLAIM 02:05). `ios/App/App/AppDelegate.swift` only (+`
 **Not verified here (no Xcode):** type-check + simulator/device run. tree-sitter parse clean; `tsc --noEmit` + guard pass. Please test on the simulator: Ponce City Market, Two Urban Licks (BeltLine trekker footage), Monday Night Garage, and Bacchanalia (should show the Apple Maps fallback).
 
 **⚠️ Production issue found:** `cszsikyzoinowjejlznw.supabase.co` is **NXDOMAIN** (Google + Cloudflare DoH, 2026-12-29). The live bundle still points at it, so the auth gate likely can't get a session. Couldn't fetch the authoritative `spots` table — audit used the data.ts fallback. For Lee.
+
+### 2026-12-29 — Claude — STATUS: DONE
+Look Around now opens a saved view per spot (`src/lib/lookPoints.ts`, 163 of 164 spots): Apple Place ID first (iOS 18+, camera faces the door), then a saved street point, then Manus's `LookAroundFinder` as fallback. Also found: many `spots` rows have coordinates 150 m to 2 km from their own street address (e.g. New Realm ~550 m, Bacchanalia ~1.9 km; Apple does have imagery at Bacchanalia). Not changed in the database; waiting on Lee.

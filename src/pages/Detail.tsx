@@ -1,3 +1,4 @@
+import { lookPoints } from "@/lib/lookPoints";
 import { useEffect, useState } from "react";
 import { ChevronLeft, Share, Heart, Star, ChevronRight, ExternalLink, Store, Footprints, Binoculars } from "lucide-react";
 import { Link, useLocation, useParams } from "wouter";
@@ -111,8 +112,8 @@ export default function Detail() {
           <button
             onClick={() =>
               AppleMap.open({
-                spots: spots.map(({ name, category, lat, lng }) => ({ name, category, lat, lng })),
-                focus: { lat: spot.lat, lng: spot.lng, name: spot.name },
+                spots: spots.map(({ id, name, category, lat, lng }) => ({ name, category, lat, lng, look: lookPoints[id] })),
+                focus: { lat: spot.lat, lng: spot.lng, name: spot.name, look: lookPoints[spot.id] },
               })
             }
             className="mt-4 flex w-full items-center gap-3 rounded-2xl border border-line px-4 py-3 text-left"

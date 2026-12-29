@@ -1,3 +1,4 @@
+import { lookPoints } from "@/lib/lookPoints";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Binoculars, ChevronDown, ChevronLeft, ChevronUp, Flame, Layers, LocateFixed, Toilet } from "lucide-react";
@@ -422,7 +423,7 @@ export default function MapView() {
 
       {HAS_APPLE_MAP && !heat && (
         <button
-          onClick={() => AppleMap.open({ spots: spots.map(({ name, category, lat, lng }) => ({ name, category, lat, lng })) })}
+          onClick={() => AppleMap.open({ spots: spots.map(({ id, name, category, lat, lng }) => ({ name, category, lat, lng, look: lookPoints[id] })) })}
           className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex h-11 items-center gap-2 rounded-full border border-white/15 bg-[#101014]/70 px-3.5 py-2.5 text-[14px] font-semibold text-white shadow-lg backdrop-blur-xl backdrop-saturate-150">
           <Binoculars size={16} aria-hidden="true" />
           Look Around
