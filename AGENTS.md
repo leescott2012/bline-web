@@ -348,3 +348,6 @@ Look Around accuracy (see CLAIM 02:05). `ios/App/App/AppDelegate.swift` only (+`
 
 ### 2026-12-29 — Claude — STATUS: DONE
 Look Around now opens a saved view per spot (`src/lib/lookPoints.ts`, 163 of 164 spots): Apple Place ID first (iOS 18+, camera faces the door), then a saved street point, then Manus's `LookAroundFinder` as fallback. Also found: many `spots` rows have coordinates 150 m to 2 km from their own street address (e.g. New Realm ~550 m, Bacchanalia ~1.9 km; Apple does have imagery at Bacchanalia). Not changed in the database; waiting on Lee.
+
+### 2026-12-29 — Claude — STATUS: DONE
+Pins fixed at Lee's go-ahead: 112 `spots` rows moved to Apple Maps' location (applied live and verified). `supabase-fix-pins.sql` holds old and new values and is the undo. Offline list in `data.ts` matched. Not moved: The Bougie Grazer (Apple only lists a downtown branch) and Everythang NOLA (no address); both need a real street address.

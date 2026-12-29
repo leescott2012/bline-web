@@ -149,7 +149,6 @@ export const lookPoints: Record<string, LookPoint> = {
   "strangers-in-paradise": { place: "I9C1C1E07A50C814B", near: "Best End Brewing" },
   "superica": { place: "I635C15FC21FF374E" },
   "sweet-red-peach": { place: "I9C1C1E07A50C814B", near: "Best End Brewing" },
-  "the-bougie-grazer": { place: "IC858E0D9CBDDC514" },
   "the-creamy-spot": { place: "I81AFAAC0D9C561F" },
   "the-independent": { place: "I4301712023C8C68F", near: "Rosso" },
   "the-james-room": { place: "I8B3C7E983A05994F" },
