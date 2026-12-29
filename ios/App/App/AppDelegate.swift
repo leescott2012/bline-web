@@ -168,12 +168,14 @@ public class AppleMapPlugin: CAPPlugin, CAPBridgedPlugin {
             return pin
         }
         // Optional: open zoomed on one place with its Look Around already showing.
-        let focus = (call.getObject("focus")).flatMap { f -> CLLocationCoordinate2D? in
+        let focusInfo = call.getObject("focus")
+        let focus = focusInfo.flatMap { f -> CLLocationCoordinate2D? in
             guard let lat = (f["lat"] as? NSNumber)?.doubleValue, let lng = (f["lng"] as? NSNumber)?.doubleValue else { return nil }
             return CLLocationCoordinate2D(latitude: lat, longitude: lng)
         }
+        let focusName = focusInfo?["name"] as? String
         DispatchQueue.main.async {
-            let map = AppleMapViewController(pins: pins, focus: focus)
+            let map = AppleMapViewController(pins: pins, focus: focus, focusName: focusName)
             map.modalPresentationStyle = .fullScreen
             self.bridge?.viewController?.present(map, animated: true)
             call.resolve()
@@ -191,19 +193,38 @@ extension AppleMapPlugin: MKMapViewDelegate {
     }
 }
 
+/// Small marker for the street point the Look Around camera is standing on.
+final class LookAroundCameraPoint: NSObject, MKAnnotation {
+    @objc dynamic var coordinate = CLLocationCoordinate2D()
+    var title: String? = "Look Around camera"
+}
+
 final class AppleMapViewController: UIViewController, MKMapViewDelegate, UIGestureRecognizerDelegate {
     private let map = MKMapView()
     private let pins: [MKPointAnnotation]
     private let location = CLLocationManager()
     private let picked = MKPointAnnotation()
+    private let camera = LookAroundCameraPoint()
     private let hint = UILabel()
     private var preview: UIViewController?
-    private var lookup: Task<Void, Never>?
+    private var spinner: UIActivityIndicatorView?
+    private var appleMapsButton: UIButton?
+    private var geocoder: CLGeocoder?
+    /// The Look Around search engine (iOS 16+); kept untyped so this class can
+    /// still compile for the iOS 15 deployment target.
+    private var finder: AnyObject?
+    /// The place being looked at: where the user tapped, or the venue pin.
+    private var spot: (coordinate: CLLocationCoordinate2D, name: String?)?
+    /// Bumped on every new search, so a slow answer for an old spot can never
+    /// overwrite the preview for a newer one.
+    private var search = 0
     private let focus: CLLocationCoordinate2D?
+    private let focusName: String?
 
-    init(pins: [MKPointAnnotation], focus: CLLocationCoordinate2D? = nil) {
+    init(pins: [MKPointAnnotation], focus: CLLocationCoordinate2D? = nil, focusName: String? = nil) {
         self.pins = pins
         self.focus = focus
+        self.focusName = focusName
         super.init(nibName: nil, bundle: nil)
     }
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -273,18 +294,45 @@ final class AppleMapViewController: UIViewController, MKMapViewDelegate, UIGestu
             look.didMove(toParent: self)
             preview = look
 
+            let spin = UIActivityIndicatorView(style: .medium)
+            spin.color = .white
+            spin.hidesWhenStopped = true
+            spin.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(spin)
+            spinner = spin
+
+            // When Apple has no imagery anywhere near the venue, send people to
+            // Apple Maps, which has its own nearest-street Look Around.
+            let apple = button("Open in Apple Maps", "map") { [weak self] in self?.openInAppleMaps() }
+            apple.isHidden = true
+            apple.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(apple)
+            appleMapsButton = apple
+
+            let finder = LookAroundFinder()
+            finder.onFinish = { [weak self] hit in self?.show(hit) }
+            self.finder = finder
+
             NSLayoutConstraint.activate([
                 look.view.topAnchor.constraint(equalTo: bar.bottomAnchor, constant: 10),
                 look.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
                 look.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12),
                 look.view.heightAnchor.constraint(equalToConstant: 220),
+                spin.centerXAnchor.constraint(equalTo: look.view.centerXAnchor),
+                spin.centerYAnchor.constraint(equalTo: look.view.centerYAnchor),
+                apple.centerXAnchor.constraint(equalTo: look.view.centerXAnchor),
+                apple.centerYAnchor.constraint(equalTo: look.view.centerYAnchor),
                 hint.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+                hint.widthAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor, constant: -24),
                 hint.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -32),
                 hint.heightAnchor.constraint(equalToConstant: 28),
             ])
             if let focus = focus {
                 map.region = MKCoordinateRegion(center: focus, latitudinalMeters: 350, longitudinalMeters: 350)
-                lookAround(at: focus)
+                picked.coordinate = focus
+                picked.title = focusName ?? "Looking here"
+                map.addAnnotation(picked)
+                lookAround(at: focus, name: focusName)
             }
         }
     }
@@ -308,8 +356,13 @@ final class AppleMapViewController: UIViewController, MKMapViewDelegate, UIGestu
     }
 
     func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
-        if #available(iOS 16.0, *), let pin = view.annotation, pin is MKPointAnnotation {
-            lookAround(at: pin.coordinate)
+        if #available(iOS 16.0, *), let pin = view.annotation as? MKPointAnnotation, pin !== picked {
+            // Bring the "looking here" pin to the venue so the map says what the
+            // preview is for.
+            picked.coordinate = pin.coordinate
+            picked.title = pin.title ?? "Looking here"
+            if !map.annotations.contains(where: { $0 === picked }) { map.addAnnotation(picked) }
+            lookAround(at: pin.coordinate, name: pin.title)
         }
     }
 
@@ -330,34 +383,296 @@ final class AppleMapViewController: UIViewController, MKMapViewDelegate, UIGestu
     }
 
     func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+        if annotation is LookAroundCameraPoint {
+            let view = MKAnnotationView(annotation: annotation, reuseIdentifier: "camera")
+            view.image = UIImage(systemName: "eye.circle.fill",
+                                  withConfiguration: UIImage.SymbolConfiguration(pointSize: 20, weight: .semibold))
+            view.tintColor = .white
+            return view
+        }
         guard annotation is MKPointAnnotation else { return nil }
         let view = MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: nil)
         view.canShowCallout = true
         return view
     }
 
+    // MARK: - Look Around (iOS 16+)
+
     @available(iOS 16.0, *)
-    private func lookAround(at coordinate: CLLocationCoordinate2D) {
-        lookup?.cancel()
-        lookup = Task { @MainActor in
-            // Spot pins sit inside buildings, where Apple has no imagery, so
-            // walk outward to the nearest street that has some (40 m, then 90 m).
-            var scene = try? await MKLookAroundSceneRequest(coordinate: coordinate).scene
-            outer: for meters in [40.0, 90.0] where scene == nil {
-                for step in 0..<8 {
-                    if Task.isCancelled { return }
-                    let angle = Double(step) * .pi / 4
-                    let probe = CLLocationCoordinate2D(
-                        latitude: coordinate.latitude + meters * cos(angle) / 111_000,
-                        longitude: coordinate.longitude + meters * sin(angle) / (111_000 * cos(coordinate.latitude * .pi / 180)))
-                    scene = try? await MKLookAroundSceneRequest(coordinate: probe).scene
-                    if scene != nil { break outer }
-                }
-            }
-            guard !Task.isCancelled, let look = preview as? MKLookAroundViewController else { return }
-            look.scene = scene
-            look.view.isHidden = scene == nil
-            hint.text = scene == nil ? "  No Look Around there. Tap a nearby street  " : "  Tap the picture for full screen  "
+    private var lookFinder: LookAroundFinder? { finder as? LookAroundFinder }
+
+    /// Start a search for street-level imagery at `coordinate`. Any previous
+    /// scene is cleared first: showing the last spot's street while the new
+    /// search runs would be the one thing this screen must never do.
+    @available(iOS 16.0, *)
+    private func lookAround(at coordinate: CLLocationCoordinate2D, name: String? = nil) {
+        search += 1
+        spot = (coordinate, name)
+        geocoder?.cancelGeocode()
+        lookFinder?.cancel()
+        (preview as? MKLookAroundViewController)?.scene = nil
+        preview?.view.isHidden = false
+        appleMapsButton?.isHidden = true
+        spinner?.startAnimating()
+        hint.text = name.map { "  Finding the street by \($0)…  " } ?? "  Looking around…  "
+        lookFinder?.start(spot: coordinate)
+    }
+
+    @available(iOS 16.0, *)
+    private func show(_ hit: LookAroundFinder.Hit?) {
+        let id = search
+        spinner?.stopAnimating()
+        guard let hit = hit, let look = preview as? MKLookAroundViewController else {
+            preview?.view.isHidden = true
+            appleMapsButton?.isHidden = false
+            hint.text = "  No street-level imagery nearby  "
+            return
+        }
+        look.scene = hit.scene
+        preview?.view.isHidden = false
+        camera.coordinate = hit.coordinate
+        if !map.annotations.contains(where: { $0 === camera }) { map.addAnnotation(camera) }
+        let meters = Int(hit.meters.rounded())
+        hint.text = meters <= 5 ? "  Tap the picture for full screen  "
+                                : "  \(meters) m from here · tap for full screen  "
+        // Name the street the camera is on (Apple's geocoder, no key needed).
+        let g = CLGeocoder()
+        geocoder = g
+        g.reverseGeocodeLocation(CLLocation(latitude: hit.coordinate.latitude, longitude: hit.coordinate.longitude)) { [weak self] placemarks, _ in
+            guard let self = self, self.search == id,
+                  let street = placemarks?.first?.thoroughfare else { return }
+            self.hint.text = "  View from \(street) · \(meters) m  "
         }
     }
+
+    @available(iOS 16.0, *)
+    private func openInAppleMaps() {
+        guard let spot = spot else { return }
+        let item = MKMapItem(placemark: MKPlacemark(coordinate: spot.coordinate))
+        item.name = spot.name ?? "Spot"
+        _ = item.openInMaps(launchOptions: [
+            MKLaunchOptionsMapSpanKey: NSValue(mkCoordinateSpan: MKCoordinateSpan(latitudeDelta: 0.0015, longitudeDelta: 0.0015)),
+        ])
+    }
+}
+
+/// Finds the nearest street with Apple Look Around imagery, nearest-first.
+///
+/// A venue pin usually sits inside a building, where Apple has no imagery. The
+/// old search tried eight compass points at 40 m and then at 90 m and took the
+/// first hit, so the street you got depended on which direction was probed
+/// first, not on which street is actually closest.
+///
+/// This search asks three questions instead, and keeps the nearest answer:
+///
+/// 1. **The venue itself** — many spots front the street, so this is the exact
+///    answer for free (one request).
+/// 2. **The streets you can walk to** — Apple walking directions to four points
+///    150 m away (N/E/S/W). The route lines start at the door and follow real
+///    streets, so the points along them *are* the streets outside; they are
+///    sampled every 12 m.
+/// 3. **A fine ring** — 12 bearings at 35 m, 70 m and 105 m, for places Apple
+///    can't route to (and to beat route points that happen to be farther).
+///
+/// Every probe is de-duplicated and tried nearest-first, six at a time. The
+/// first hit within 40 m ends the search; otherwise the nearest hit wins. If
+/// nothing hits, the caller gets `nil` and offers Apple Maps instead of a
+/// misleading picture.
+@available(iOS 16.0, *)
+final class LookAroundFinder {
+    struct Hit {
+        let scene: MKLookAroundScene
+        let coordinate: CLLocationCoordinate2D
+        /// Distance from the venue to the probed street point, in metres.
+        let meters: Double
+    }
+
+    /// Called on the main queue when the search ends. `nil` means no imagery.
+    var onFinish: ((Hit?) -> Void)?
+
+    private struct Candidate {
+        let coordinate: CLLocationCoordinate2D
+        let fromRoute: Bool
+    }
+
+    private let maxInFlight = 6
+    private let goodEnough = 40.0   // metres; closer than this ends the search
+    private let maxProbes = 64      // hard cap, so "no imagery" resolves in a few seconds
+    private let deadline = 6.0      // seconds; stop starting new probes after this
+    private let ringRadii = [35.0, 70.0, 105.0]
+    private let routeMeters = 150.0
+    private let routeStep = 12.0    // metres between route samples
+
+    private var spot = CLLocationCoordinate2D()
+    private var generation = 0
+    private var candidates: [Candidate] = []
+    private var next = 0
+    private var probed = 0
+    private var startedAt = Date()
+    private var inFlight: [MKLookAroundSceneRequest] = []
+    private var directions: [MKDirections] = []
+    private var best: Hit?
+    private var finished = true
+
+    func start(spot: CLLocationCoordinate2D) {
+        cancel()
+        generation += 1
+        let gen = generation
+        finished = false
+        best = nil
+        next = 0
+        probed = 0
+        startedAt = Date()
+        candidates = []
+        self.spot = spot
+
+        add(Candidate(coordinate: spot, fromRoute: false))
+        for radius in ringRadii {
+            for i in 0..<12 {
+                add(Candidate(coordinate: pointAt(spot, meters: radius, bearing: Double(i) * 30), fromRoute: false))
+            }
+        }
+
+        for bearing in stride(from: 0.0, to: 360.0, by: 90.0) {
+            let destination = pointAt(spot, meters: routeMeters, bearing: bearing)
+            let request = MKDirections.Request()
+            request.source = MKMapItem(placemark: MKPlacemark(coordinate: spot))
+            request.destination = MKMapItem(placemark: MKPlacemark(coordinate: destination))
+            request.transportType = .walking
+            let engine = MKDirections(request: request)
+            directions.append(engine)
+            engine.calculate { [weak self, weak engine] response, _ in
+                DispatchQueue.main.async {
+                    guard let self = self, self.generation == gen, !self.finished else { return }
+                    if let engine = engine {
+                        self.directions.removeAll { $0 === engine }
+                    }
+                    if let line = response?.routes.first?.polyline {
+                        self.addRouteSamples(line)
+                    }
+                    self.pump()
+                }
+            }
+        }
+        pump()
+    }
+
+    /// Stops everything; a later `start` is the only thing that resumes.
+    func cancel() {
+        generation += 1
+        finished = true
+        directions.forEach { $0.cancel() }
+        directions = []
+        inFlight.forEach { $0.cancel() }
+        inFlight = []
+    }
+
+    // MARK: candidates
+
+    /// Insert into the not-yet-probed tail, keeping it sorted by distance from
+    /// the venue. Near-duplicates (within 6 m) are dropped: Apple would return
+    /// the same panorama anyway.
+    private func add(_ candidate: Candidate) {
+        if candidates.contains(where: { distanceBetween($0.coordinate, candidate.coordinate) < 6 }) { return }
+        let d = distanceBetween(spot, candidate.coordinate)
+        var i = next
+        while i < candidates.count && distanceBetween(spot, candidates[i].coordinate) < d { i += 1 }
+        candidates.insert(candidate, at: i)
+    }
+
+    /// Walking routes run along real streets, so points every `routeStep`
+    /// metres along them are exactly the street points to probe. Samples are
+    /// interpolated inside each polyline segment -- vertices alone would skip
+    /// mid-block footage on long straight stretches (Two Urban Licks, in the
+    /// 2026-12-29 audit).
+    private func addRouteSamples(_ line: MKPolyline) {
+        guard line.pointCount > 1 else { return }
+        let points = line.points()
+        var travelled = 0.0
+        var nextSample = 8.0
+        for i in 1..<line.pointCount {
+            let a = points[i - 1]
+            let b = points[i]
+            let length = a.distance(to: b)
+            guard length > 0 else { continue }
+            while nextSample <= travelled + length && nextSample <= routeMeters {
+                let t = (nextSample - travelled) / length
+                let point = MKMapPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
+                add(Candidate(coordinate: point.coordinate, fromRoute: true))
+                nextSample += routeStep
+            }
+            travelled += length
+            if travelled > routeMeters { break }
+        }
+    }
+
+    // MARK: probing
+
+    private func pump() {
+        guard !finished else { return }
+        while probed < maxProbes, Date().timeIntervalSince(startedAt) < deadline,
+              inFlight.count < maxInFlight, next < candidates.count {
+            let candidate = candidates[next]
+            next += 1
+            probed += 1
+            let request = MKLookAroundSceneRequest(coordinate: candidate.coordinate)
+            inFlight.append(request)
+            request.getSceneWithCompletionHandler { [weak self, weak request] scene, _ in
+                // The queue the handler runs on isn't documented; come back to main.
+                DispatchQueue.main.async {
+                    guard let self = self, let request = request else { return }
+                    self.didProbe(request, candidate.coordinate, scene)
+                }
+            }
+        }
+        // Only conclude "nothing here" once every route has answered too.
+        if !finished, inFlight.isEmpty, next >= candidates.count, directions.isEmpty {
+            finish()
+        }
+    }
+
+    private func didProbe(_ request: MKLookAroundSceneRequest, _ coordinate: CLLocationCoordinate2D, _ scene: MKLookAroundScene?) {
+        guard !finished else { return }
+        inFlight.removeAll { $0 === request }
+        if let scene = scene {
+            let d = distanceBetween(spot, coordinate)
+            if best == nil || d < best!.meters {
+                best = Hit(scene: scene, coordinate: coordinate, meters: d)
+            }
+            if d <= goodEnough { return finish() }
+        }
+        pump()
+    }
+
+    private func finish() {
+        guard !finished else { return }
+        finished = true
+        directions.forEach { $0.cancel() }
+        directions = []
+        inFlight.forEach { $0.cancel() }
+        inFlight = []
+        let hit = best
+        let gen = generation
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, self.generation == gen else { return }
+            self.onFinish?(hit)
+        }
+    }
+}
+
+// MARK: - geometry
+
+private let metersPerDegree = 111_320.0
+
+/// Point `meters` away from `from` along a compass bearing (0 = north, clockwise).
+private func pointAt(_ from: CLLocationCoordinate2D, meters: Double, bearing: Double) -> CLLocationCoordinate2D {
+    let angle = bearing * .pi / 180
+    let latitude = from.latitude + meters * cos(angle) / metersPerDegree
+    let longitude = from.longitude + meters * sin(angle) / (metersPerDegree * cos(from.latitude * .pi / 180))
+    return CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+}
+
+private func distanceBetween(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> Double {
+    CLLocation(latitude: a.latitude, longitude: a.longitude)
+        .distance(from: CLLocation(latitude: b.latitude, longitude: b.longitude))
 }
