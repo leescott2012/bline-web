@@ -44,7 +44,8 @@ export const IS_IOS = Capacitor.getPlatform() === "ios";
 export const AppleMap = registerPlugin<{
   route(o: { from: [number, number]; to: [number, number] }): Promise<OrsResponse>;
   // Apple map screen; `focus` opens on one place with Look Around showing.
-  open(o: { spots: { name: string; category: string; lat: number; lng: number }[]; focus?: { lat: number; lng: number } }): Promise<void>;
+  // `focus.name` labels the Look Around search ("Finding the street by Ponce City Market…").
+  open(o: { spots: { name: string; category: string; lat: number; lng: number }[]; focus?: { lat: number; lng: number; name?: string } }): Promise<void>;
   // Apple's 3D map behind the page while walking. `route` redraws the line.
   nav(o: { center: [number, number]; heading?: number; route?: [number, number][] }): Promise<void>;
   navEnd(): Promise<void>;

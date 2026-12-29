@@ -112,7 +112,7 @@ export default function Detail() {
             onClick={() =>
               AppleMap.open({
                 spots: spots.map(({ name, category, lat, lng }) => ({ name, category, lat, lng })),
-                focus: { lat: spot.lat, lng: spot.lng },
+                focus: { lat: spot.lat, lng: spot.lng, name: spot.name },
               })
             }
             className="mt-4 flex w-full items-center gap-3 rounded-2xl border border-line px-4 py-3 text-left"

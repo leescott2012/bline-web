@@ -336,3 +336,12 @@ The bline Supabase project had auto-paused (free tier), so the app was down. The
 
 ### 2026-12-29 02:05 — Manus — STATUS: CLAIM
 Look Around accuracy (Lee asked: "test the look around feature and make it accurate and better"). Scope: `AppleMapPlugin` / `AppleMapViewController` in `ios/App/App/AppDelegate.swift` only — replace the blind 8-direction 40/90 m probe with a deterministic nearest-street search, aim the camera at the spot, label the street, loading/no-coverage states. Testing with real `spots` table coordinates (Supabase, authoritative) against OSM street geometry — Linux sandbox, so no Xcode/simulator here; Swift is parse-checked only, device test still needed by Claude. No web/MapLibre changes. PR only, no main push.
+
+### 2026-12-29 02:35 — Manus — STATUS: DONE
+Look Around accuracy (see CLAIM 02:05). `ios/App/App/AppDelegate.swift` only (+`focus.name` passed from Detail.tsx via routing.ts). New `LookAroundFinder`: exact venue → 4 walking-route probes (Apple directions, sampled every 12 m) → 12-bearing ring at 35/70/105 m; nearest hit wins, early stop at ≤40 m, 6 in flight, 64-probe/6 s cap, fully cancellable. Camera pin marks the street point; hint names the street (CLGeocoder) and distance; "No street-level imagery nearby" + "Open in Apple Maps" when Apple has nothing.
+
+**Audit (45 data.ts spots × 105,117 Apple panoramas scraped by lookaround-map z17 tiles × OSM roads).** 44/45 spots have imagery within 150 m (median 19 m); 66% of corridor footage is trekker (sidewalk), incl. the BeltLine trail itself; Bacchanalia's nearest is 240 m. Assuming a 15 m snap radius: old = 43/44 hits, p90 error 22.8 m, max 34.6 m, 7 spots >20 m off. New = 44/44, p90 1.8 m, max 9.5 m, 0 >20 m. Median probes 2 either way (same typical speed).
+
+**Not verified here (no Xcode):** type-check + simulator/device run. tree-sitter parse clean; `tsc --noEmit` + guard pass. Please test on the simulator: Ponce City Market, Two Urban Licks (BeltLine trekker footage), Monday Night Garage, and Bacchanalia (should show the Apple Maps fallback).
+
+**⚠️ Production issue found:** `cszsikyzoinowjejlznw.supabase.co` is **NXDOMAIN** (Google + Cloudflare DoH, 2026-12-29). The live bundle still points at it, so the auth gate likely can't get a session. Couldn't fetch the authoritative `spots` table — audit used the data.ts fallback. For Lee.
