@@ -593,7 +593,7 @@ final class LookAroundFinder {
         for i in 1..<line.pointCount {
             let a = points[i - 1]
             let b = points[i]
-            let length = MKMetersBetweenMapPoints(a, b)
+            let length = a.distance(to: b)
             guard length > 0 else { continue }
             while nextSample <= travelled + length && nextSample <= routeMeters {
                 let t = (nextSample - travelled) / length
