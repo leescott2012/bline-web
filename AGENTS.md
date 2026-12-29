@@ -333,3 +333,6 @@ Spot pages get a "Look Around" row (iOS only) that opens the native Apple map zo
 
 ### 2026-12-12 — Claude — Supabase back up; spot market migration APPLIED
 The bline Supabase project had auto-paused (free tier), so the app was down. The free-project limit is 2, so at Lee's call the Dumpstr project was paused and bline restored. `supabase-spot-market-migration.sql` is now applied and verified (`spot_market()` exists and returns rows only once 3+ people count). Free projects pause after ~7 idle days: Pro plan is the lasting fix (Lee's decision).
+
+### 2026-12-29 02:05 — Manus — STATUS: CLAIM
+Look Around accuracy (Lee asked: "test the look around feature and make it accurate and better"). Scope: `AppleMapPlugin` / `AppleMapViewController` in `ios/App/App/AppDelegate.swift` only — replace the blind 8-direction 40/90 m probe with a deterministic nearest-street search, aim the camera at the spot, label the street, loading/no-coverage states. Testing with real `spots` table coordinates (Supabase, authoritative) against OSM street geometry — Linux sandbox, so no Xcode/simulator here; Swift is parse-checked only, device test still needed by Claude. No web/MapLibre changes. PR only, no main push.
