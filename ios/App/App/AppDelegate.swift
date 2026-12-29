@@ -450,7 +450,7 @@ final class AppleMapViewController: UIViewController, MKMapViewDelegate, UIGestu
         guard let spot = spot else { return }
         let item = MKMapItem(placemark: MKPlacemark(coordinate: spot.coordinate))
         item.name = spot.name ?? "Spot"
-        item.openInMaps(launchOptions: [
+        _ = item.openInMaps(launchOptions: [
             MKLaunchOptionsMapSpanKey: NSValue(mkCoordinateSpan: MKCoordinateSpan(latitudeDelta: 0.0015, longitudeDelta: 0.0015)),
         ])
     }
@@ -539,13 +539,13 @@ final class LookAroundFinder {
             request.source = MKMapItem(placemark: MKPlacemark(coordinate: spot))
             request.destination = MKMapItem(placemark: MKPlacemark(coordinate: destination))
             request.transportType = .walking
-            let directions = MKDirections(request: request)
-            self.directions.append(directions)
-            directions.calculate { [weak self, weak directions] response, _ in
+            let engine = MKDirections(request: request)
+            directions.append(engine)
+            engine.calculate { [weak self, weak engine] response, _ in
                 DispatchQueue.main.async {
                     guard let self = self, self.generation == gen, !self.finished else { return }
-                    if let directions = directions {
-                        self.directions.removeAll { $0 === directions }
+                    if let engine = engine {
+                        self.directions.removeAll { $0 === engine }
                     }
                     if let line = response?.routes.first?.polyline {
                         self.addRouteSamples(line)
